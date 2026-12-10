@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="サモナーズ・フロンティア：術者と従者で戦う2人対戦カードゲーム">
+<title>サモナーズ・フロンティア</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 卓上ゲームの盤。遊ぶ道具そのものが主役
+   IDEA: 作戦卓の上に置かれたマス目のボードとカード
+   PICTURE: 8×5の盤面。青陣(左)・赤陣(右)はスケッチ通り
+   COLOUR/TYPE: 深い藍の卓、羊皮紙の盤、青#3d7fc4・赤#c4483d、金の差し色 / Dela Gothic One + M PLUS 1p
+   LAYOUT: 上に両軍の情報、中央に盤と詳細、下に手札とデッキ */
+:root{color-scheme:light dark;--bg:light-dark(#1d2433,#12161f);--panel:light-dark(#273044,#1b2130);--ink:#eef1f6;--dim:#9aa6bd;--paper:#efe6d2;--paper2:#e2d5b8;--line:#8d7b5a;--blue:#3d7fc4;--red:#c4483d;--gold:#e8b84a;--good:#59c08a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "M PLUS 1p",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;min-height:40px;padding:6px 14px;background:#3a4560;color:var(--ink);font-weight:700}
+button:hover{filter:brightness(1.15)}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.pri{background:var(--gold);color:#2a2010}button:disabled{opacity:.4;cursor:not-allowed}
+h1,h2,.disp{font-family:"Dela Gothic One",sans-serif;font-weight:400;letter-spacing:.02em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:12px max(2vw,10px) 24px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch}
+.pp{background:var(--panel);border-radius:12px;padding:8px 12px;border-top:4px solid var(--c)}
+.pp.on{box-shadow:0 0 0 2px var(--c)}
+.pp h3{margin:0;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.pp .meta{font-size:13px;color:var(--dim)}
+.mana{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;margin:5px 0 2px}.mana i{display:block;height:12px;border-radius:2px;background:#56d1e8}
+.mana i.lk{background:#5a6478}.mana i.e{background:#323b50}
+.mana i.pv{background:var(--gold)}.mana i.up{background:#f0a35e}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+.center .t{font-size:13px;color:var(--dim)}
+.phase{display:flex;gap:4px}.phase span{font-size:12px;padding:2px 8px;border-radius:99px;background:#2e3647;color:var(--dim)}
+.phase span.on{background:var(--gold);color:#2a2010;font-weight:800}
+.mid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px;margin-top:10px}
+@media(max-width:900px){.mid{grid-template-columns:1fr}.top{grid-template-columns:1fr 1fr}.top .center{grid-column:1/-1;order:-1}}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;background:var(--paper);padding:8px;border-radius:10px;box-shadow:0 10px 30px #0008;position:relative}
+.cell{aspect-ratio:1/1;border:1px solid var(--line);position:relative;cursor:pointer;margin:-0.5px}
+.cell.z0{background:#c9dbe6}.cell.z1{background:#e3c1ba}.cell.cmid{border-right:3px solid #5b4a30}
+.cell.mv::after{content:"";position:absolute;inset:30%;border-radius:50%;background:#2fae6c99}
+.cell.tg{box-shadow:inset 0 0 0 4px #e0402f}.cell.pk{box-shadow:inset 0 0 0 4px var(--gold);background-image:linear-gradient(#e8b84a33,#e8b84a33)}
+.u{position:absolute;inset:4%;border-radius:7px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:3px 4px;overflow:hidden;box-shadow:0 2px 0 #0006;transition:transform .15s}
+.u.o0{background:linear-gradient(160deg,#4f93d8,#285b94)}.u.o1{background:linear-gradient(160deg,#d8645a,#8e2e26)}
+.u.hero{box-shadow:0 0 0 3px var(--gold),0 2px 0 #0006}
+.u.sel{transform:translateY(-4px) scale(1.04);box-shadow:0 0 0 3px #fff,0 6px 12px #0008}
+.u.done{filter:grayscale(.75) brightness(.8)}
+.u .n{font-size:clamp(9px,1.25vw,13px);font-weight:800;line-height:1.1;word-break:break-all}
+.u .k{font-size:clamp(8px,1vw,10px);opacity:.9;line-height:1.1}
+.u .s{display:flex;justify-content:space-between;font-weight:800;font-size:clamp(10px,1.4vw,15px)}
+.u .s b{background:#0006;border-radius:5px;padding:0 4px}.u .s b.hp.hurt{color:#ffb3a8}
+.u .z{position:absolute;right:3px;top:2px;font-size:11px;font-weight:800;background:#2fa8e0;color:#fff;border-radius:4px;padding:0 3px}
+.cv{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;border:1px solid #fff;vertical-align:1px}
+.u .s b.pwr{margin-left:auto;font-size:clamp(11px,1.5vw,16px)}.u .s b.up{color:#ffe08a}
+button.evo{background:#7a4fa0}button.sm{min-height:30px;padding:2px 10px;font-size:12px;background:#2e3647;color:var(--dim)}
+.fx{position:absolute;left:50%;top:30%;transform:translateX(-50%);font-weight:800;font-size:20px;pointer-events:none;animation:up .9s forwards;text-shadow:0 2px 2px #000;z-index:5}
+.fx.d{color:#ff6b5b}.fx.h{color:#7cf0a8}
+@keyframes up{to{transform:translate(-50%,-30px);opacity:0}}
+.side{display:flex;flex-direction:column;gap:10px}
+.det{background:var(--panel);border-radius:12px;padding:10px 12px;min-height:150px;font-size:13px}
+.det h4{margin:0 0 4px;font-size:16px}.det .kw{color:var(--gold)}
+.log{background:var(--panel);border-radius:12px;padding:8px 12px;font-size:12px;height:220px;overflow:auto;color:var(--dim)}
+.log div{border-bottom:1px solid #ffffff10;padding:2px 0}.log div:first-child{color:var(--ink)}
+.prompt{background:var(--gold);color:#2a2010;font-weight:800;border-radius:10px;padding:6px 12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bottom{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;margin-top:12px;align-items:end}
+.hand{display:flex;gap:8px;overflow-x:auto;padding:10px 4px 6px;min-height:178px}
+.card{flex:none;width:118px;height:162px;border-radius:10px;background:#f4ecda;color:#231d12;padding:6px 7px;display:flex;flex-direction:column;gap:2px;cursor:pointer;position:relative;box-shadow:0 3px 0 #0007;transition:transform .12s;border:3px solid var(--tc)}
+.card:hover{transform:translateY(-8px)}.card.no{opacity:.45}.card.act{transform:translateY(-14px);box-shadow:0 0 0 3px var(--gold)}
+.card .cost{position:absolute;top:-8px;left:-8px;width:28px;height:28px;border-radius:50%;background:#1f6fb0;color:#fff;font-weight:800;display:grid;place-items:center;border:2px solid #fff;font-size:14px}
+.card .nm{font-weight:800;font-size:13px;line-height:1.15;padding-left:16px;min-height:30px}
+.card .ty{font-size:10px;color:#fff;background:var(--tc);border-radius:4px;padding:0 5px;align-self:flex-start}
+.card .tx{font-size:10.5px;line-height:1.3;flex:1;overflow:hidden}
+.card .st{display:flex;justify-content:space-between;font-weight:800;font-size:13px}
+.deck{width:100px;height:140px;border-radius:10px;background:repeating-linear-gradient(45deg,#3a2f52,#3a2f52 6px,#2d2442 6px,#2d2442 12px);border:3px solid var(--gold);display:grid;place-items:center;text-align:center;font-weight:800;box-shadow:4px 4px 0 #0006,8px 8px 0 #0004}
+.ov{position:fixed;inset:0;background:#0b0e15ee;display:grid;place-items:center;z-index:50;padding:16px}
+.box{background:var(--panel);border-radius:14px;padding:18px;max-width:1000px;width:100%;max-height:92vh;overflow:auto}
+.pick{display:flex;flex-wrap:wrap;gap:12px;padding:10px 4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;padding:8px 16px;border-radius:99px;z-index:60;font-weight:700}
+</style>
+<style>
+.setup h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:10px 0 4px;color:var(--gold)}
+.setup .lead{color:var(--dim);margin:0 0 16px}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:700px){.sg{grid-template-columns:1fr}}
+.sp{background:var(--panel);border-radius:14px;padding:14px;border-top:5px solid var(--c)}
+.sp input{font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid #556;background:#141925;color:var(--ink);width:100%}
+.heroes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.hc{background:#1a2030;border-radius:10px;padding:8px;cursor:pointer;border:2px solid transparent;font-size:12px}
+.hc.on{border-color:var(--gold)}.hc b{display:block;font-size:15px}
+.rules{background:var(--panel);border-radius:14px;padding:14px 18px;margin-top:14px;font-size:14px}
+.rules summary{cursor:pointer;font-weight:800}
+.rules li{margin:3px 0}
+.ed{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.er{display:flex;gap:8px;align-items:center;background:#1a2030;border-radius:8px;padding:6px 8px;font-size:12px;border-left:4px solid var(--tc)}
+.er .i{flex:1}.er b{font-size:13px}.er button{min-height:32px;padding:2px 10px}
+.er .q{width:22px;text-align:center;font-weight:800;font-size:15px}
+</style>
+<div id="app" class="wrap"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s)"></script>
+<div id="ovl"></div>
+
+<script>
+{
+const ROWS=5,COLS=8,MAXMANA=24,DECK=24,DRAW=1,UPKEEP=1,REGEN=4;
+const rnd=n=>Math.floor(Math.random()*n);
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
+
+const CIV={L:['光','#cfa92c'],D:['闇','#7a4fa0'],F:['火','#d2553f'],W:['水','#2f86c8'],N:['自然','#4f9a4a']};
+const KW={'壁':'攻撃範囲を持たない（攻撃も反撃もできない）','射程2':'2マス先まで攻撃できる。射程の届かない相手からは反撃を受けない','疾走':'2マスまで移動できる','すり抜け':'移動時に他のユニットをすり抜けられる','瞬間移動':'3マス以内の好きな空きマスへ直接移動できる','群れ':'移動すると、元の位置の上下左右にいた味方の従者も同じ向きに同じだけ動く','降臨':'敵陣以外のどの空きマスにも召喚できる','不壊':'カードの効果では破壊されない（効果のダメージでは力が1残る。戦闘では倒れる）','静止':'次の自分のターン、移動も攻撃もできない','貫通':'攻撃したとき、攻撃対象のすぐ奥（同じ向きの次のマス）にいる相手のユニットにも同じダメージを与える','鉄壁':'受けるダメージ-1','再生':'自分のターン開始時に力が1回復','先制':'攻撃時、反撃より先にダメージを与える（弱った力で反撃される）','吸血':'攻撃で与えたダメージ分、自身の力が回復（反撃では発動しない）','2回行動':'1ターンに2回行動できる','道連れ':'攻撃して反撃で倒れた時、攻撃した相手の従者も破壊する（術者には無効）','押し出し':'攻撃した相手が倒れなければ、1マス奥へ強制移動させる'};
+const TYPES={monster:['従者','#4a6a3a'],spell:['スペル','#6a3d8f'],weapon:['ウエポン','#8a5a1e'],ride:['ライドオン','#1e6f78']};
+
+/* ---------- カード定義（82種＋トークン） ---------- */
+const SV=(id,civ,name,cost,pw,kw,text,ex={})=>({id,civ,name,type:'monster',cost,pw,kw,text,...ex});
+const SP=(id,civ,name,cost,text,ex={})=>({id,civ,name,type:'spell',cost,kw:[],text,...ex});
+const WP=(id,civ,name,cost,text,ex={})=>({id,civ,name,type:'weapon',cost,text,...ex});
+const RD=(id,civ,name,cost,text,ex={})=>({id,civ,name,type:'ride',cost,text,...ex});
+const isEnemyMon=p=>u=>u.owner!==p&&!u.hero, isEnemy=p=>u=>u.owner!==p, isMyMon=p=>u=>u.owner===p&&!u.hero, isMine=p=>u=>u.owner===p, isMon=()=>u=>!u.hero;
+const draw3=p=>{for(let i=0;i<3;i++)draw(p);},draw2=p=>{draw(p);draw(p);};
+const around1=u=>[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[u.r+a,u.c+b]).filter(([r,c])=>inB(r,c)&&!G.board[r][c]);
+function handToDeck(p,n){const P=G.players[p];let k=0;for(let i=0;i<n;i++){const pool=P.hand.map((id,j)=>j).filter(j=>!CARD[P.hand[j]].token);if(!pool.length)break;const j=pool[rnd(pool.length)];const id=P.hand.splice(j,1)[0];P.deck.push(id);k++;}shuffle(P.deck);if(k)log(`${pn(p)} の手札が${k}枚、山札に戻された`);}
+function destroyUnit(u){if(!G.units[u.uid])return false;if(has(u,'不壊')){log(`${cardOf(u).name} は効果では破壊されない`);fx(u,'不壊','h');return false;}removeUnit(u,'destroy');return true;}
+async function search6(u){const P=G.players[u.owner];const cand=[...new Set(P.deck.filter(id=>CARD[id].cost===6&&!CARD[id].token))];if(!cand.length){log('山札にコスト6のカードがない');return;}const k=await pickFromList('山札から手札に加えるコスト6のカード',cand,true);if(k==null)return;const id=cand[k];P.deck.splice(P.deck.indexOf(id),1);P.hand.push(id);shuffle(P.deck);log(`${pn(u.owner)} が山札からコスト6のカードを手札に加えた`);}
+async function necros(u){const t=await pickUnit('除外する相手の従者',isEnemyMon(u.owner));if(t)removeUnit(t,'exile');handToDeck(1-u.owner,2);}
+async function abyss(u){for(let i=0;i<3;i++){const t=await pickUnit(`静止させる相手のユニット（${i+1}/3・キャンセルで終了）`,x=>x.owner!==u.owner&&!x.frozen,true);if(!t)break;t.frozen=true;fx(t,'静止','d');}draw(u.owner);draw(u.owner);}
+function heroUp(p,n){const h=heroOf(p);h.maxPw+=n;h.pw+=n;fx(h,'力+'+n,'h');log(`${pn(p)} の術者の力が+${n}（${h.pw}）`);}
+const deckPick=async(p,title,f)=>{const cand=[...new Set(G.players[p].deck.filter(id=>CARD[id].type==='monster'&&f(CARD[id])))].sort((a,b)=>CARD[a].cost-CARD[b].cost);if(!cand.length){log('条件に合う従者が山札にない');return null;}const k=await pickFromList(title,cand);return k==null?null:cand[k];};
+const fromDeck=(p,id,r,c)=>{const P=G.players[p];P.deck.splice(P.deck.indexOf(id),1);return summon(p,id,r,c);};
+
+const CARDS=[
+/* 光：位置無視召喚・範囲攻撃・全域制御 */
+SV(1,'L','見習い天使',1,2,['降臨','貫通'],''),
+SV(2,'L','聖盾の守護者',2,5,['壁','降臨','鉄壁'],''),
+SV(3,'L','光弓の射手',3,3,['射程2','降臨','貫通'],''),
+SV(4,'L','裁きの天使',4,5,['降臨','貫通'],'召喚時：隣接する敵ユニット全てに1ダメージ。',{onSummon:async u=>around(u).filter(isEnemy(u.owner)).forEach(t=>dealDamage(t,1))}),
+SV(5,'L','転移の大司祭',5,5,['瞬間移動','貫通'],'【禁止カード】召喚時：自分の従者1体を好きな空きマスへ瞬間移動させてよい。',{banned:true,onSummon:async u=>{const t=await pickUnit('瞬間移動させる自分の従者（右クリック/キャンセルで省略）',isMyMon(u.owner),true);if(!t)return;const c=await pickCell('移動先の空きマス',(r,cc)=>!unitAt(r,cc),true);if(c)moveUnit(t,c.r,c.c);}}),
+SV(6,'L','白銀の聖騎士',6,8,['先制','降臨','貫通'],''),
+SV(7,'L','天上の審判者',8,10,['降臨','射程2','貫通'],'進化時：相手の従者1体を除外する。（除外効果を持つため、場を離れると山札に戻らず除外される）',{selfExile:true,onEvolve:async u=>{const t=await pickUnit('除外する相手の従者',isEnemyMon(u.owner));if(t)removeUnit(t,'exile');}}),
+SP(8,'L','浄化の光',3,'【禁止カード】コスト3以下の相手の従者1体を除外する。（除外効果を持つため、場を離れると山札に戻らず除外される）',{selfExile:true,banned:true,tgt:p=>u=>u.owner!==p&&!u.hero&&cardOf(u).cost<=3,prompt:'除外する相手の従者（コスト3以下）',cast:async(p,t)=>removeUnit(t,'exile')}),
+SP(9,'L','帰還の門',1,'自分の従者1体を、自陣（召誕ゾーン）の好きな空きマスへワープさせる。',{tgt:isMyMon,prompt:'ワープさせる自分の従者',canPlay:p=>emptyIn(p),cantMsg:'自陣に空きマスがありません',cast:async(p,t)=>{const c=await pickCell('自陣のワープ先',(r,cc)=>!unitAt(r,cc)&&zoneOK(p,r,cc));if(c)moveUnit(t,c.r,c.c);}}),
+RD(10,'L','天使の翼',2,'力+1・瞬間移動を得る',{pw:1,kw:['瞬間移動']}),
+/* 闇：犠牲・特殊進化・ルール無視・強制移動 */
+SV(11,'D','怨念の自爆霊',1,2,['道連れ'],''),
+SV(12,'D','デビルドラゴン',1,2,[],'召喚時：相手の従者1体を相手の手札に戻す。',{onSummon:async u=>{const t=await pickUnit('手札に戻す相手の従者',isEnemyMon(u.owner));if(t)removeUnit(t,'hand');}}),
+SV(13,'D','生贄の祭司',2,2,[],'召喚時：自分の他の従者1体を破壊してよい。そうしたら、相手の従者1体にそのコスト×2のダメージ。',{onSummon:async u=>{const s=await pickUnit('生贄にする自分の従者（キャンセルで省略）',x=>x.owner===u.owner&&!x.hero&&x.uid!==u.uid&&!has(x,'不壊'),true);if(!s)return;const n=cardOf(s).cost*2;removeUnit(s,'destroy');processDeaths();const t=await pickUnit(`${n}ダメージを与える相手の従者`,isEnemyMon(u.owner));if(t)dealDamage(t,n);}}),
+SV(14,'D','呪縛の魔女',3,4,['射程2','押し出し'],''),
+SV(15,'D','冥府の召喚師',4,4,[],'【禁止カード】自分の従者が2体以上いる時のみ出せる。召喚時：自分の従者2体を破壊し、破壊した従者よりコストの低い従者1体を山札から好きな空きマスに出す。',{banned:true,canPlay:p=>U().filter(isMyMon(p)).length>=2,cantMsg:'自分の従者が2体以上必要です',onSummon:async u=>{
+  const p=u.owner;let mx=0;
+  for(let i=0;i<2;i++){const t=await pickUnit(`破壊する自分の従者（${i+1}/2）`,x=>x.owner===p&&!x.hero&&x.uid!==u.uid);if(!t)break;mx=Math.max(mx,cardOf(t).cost);removeUnit(t,'destroy');processDeaths();}
+  const id=await deckPick(p,`山札から出す従者（コスト${mx}未満）`,c=>c.cost<mx);if(!id)return;
+  const cell=await pickCell('出す空きマス（どこでも可）',(r,c)=>!unitAt(r,c));if(!cell)return;
+  const nu=fromDeck(p,id,cell.r,cell.c);log(`${CARD[id].name} を山札から召喚`);if(CARD[id].onSummon&&(!CARD[id].canPlay||CARD[id].canPlay(p)))await CARD[id].onSummon(nu);}}),
+SV(16,'D','吸血の貴族',5,6,['吸血'],''),
+SV(17,'D','禁忌の魔竜',8,10,['道連れ'],'進化時：隣接するユニット全て（味方も）に3ダメージ。',{onEvolve:async u=>around(u).forEach(t=>dealDamage(t,3))}),
+SP(18,'D','禁忌進化',1,'自分の従者1体を除外し、そのコスト+1〜+3の闇の従者を山札から同じマスに出す（進化扱い・すぐ行動可）。（除外効果を持つため、場を離れると山札に戻らず除外される）',{selfExile:true,tgt:p=>u=>u.owner===p&&!u.hero&&G.players[p].deck.some(id=>{const c=CARD[id];return c.type==='monster'&&c.civ==='D'&&c.cost>cardOf(u).cost&&c.cost<=cardOf(u).cost+3;}),prompt:'除外する自分の従者',cast:async(p,t)=>{const k=cardOf(t).cost,r=t.r,c=t.c;removeUnit(t,'exile');const id=await deckPick(p,`山札から出す闇の従者（コスト${k+1}〜${k+3}）`,x=>x.civ==='D'&&x.cost>k&&x.cost<=k+3);if(!id)return;const nu=fromDeck(p,id,r,c);await evolved(nu);}}),
+SP(19,'D','闇の引力',2,'ユニット1体（術者も可）を、縦か横にまっすぐ2マスまで強制移動させる。',{tgt:p=>u=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inB(u.r+a,u.c+b)&&!unitAt(u.r+a,u.c+b)),prompt:'強制移動させるユニット',cast:async(p,t)=>{const c=await pickCell('移動先（まっすぐ2マス以内の空きマス）',(r,cc)=>!unitAt(r,cc)&&((r===t.r&&Math.abs(cc-t.c)<=2)||(cc===t.c&&Math.abs(r-t.r)<=2)));if(c)moveUnit(t,c.r,c.c);}}),
+WP(20,'D','魔剣ソウルイーター',3,'力+2・吸血を得る',{pw:2,kw:['吸血']}),
+/* 火：攻撃特化・進化連打・爆発力・2マス移動 */
+SV(21,'F','火の子トカゲ',1,2,['疾走'],''),
+SV(22,'F','炎狼',2,3,['疾走'],''),
+SV(23,'F','爆炎の小鬼',2,2,[],'破壊された時：上下左右のユニット全てに2ダメージ。',{onDeath:u=>[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>{const t=inB(u.r+a,u.c+b)&&unitAt(u.r+a,u.c+b);if(t)dealDamage(t,2);})}),
+SV(24,'F','双剣の剣士',3,4,['2回行動'],''),
+SV(25,'F','火吹きドレイク',4,5,[],'召喚時・進化時：相手の従者1体に2ダメージ。',{onSummon:async u=>{const t=await pickUnit('2ダメージを与える相手の従者',isEnemyMon(u.owner));if(t)dealDamage(t,2);},onEvolve:async u=>{const t=await pickUnit('2ダメージを与える相手の従者',isEnemyMon(u.owner));if(t)dealDamage(t,2);}}),
+SV(26,'F','紅蓮の騎士',6,7,['疾走','先制'],''),
+SV(27,'F','炎帝ドラゴン',9,11,['疾走'],'進化時：相手の従者全てに2ダメージ。',{onEvolve:async u=>U().filter(isEnemyMon(u.owner)).forEach(t=>dealDamage(t,2))}),
+SP(28,'F','ファイアボール',2,'ユニット1体（術者も可）に4ダメージ。',{tgt:()=>()=>true,prompt:'4ダメージを与えるユニット',cast:async(p,t)=>dealDamage(t,4)}),
+SP(29,'F','烈火の号令',2,'自分のユニット全ての力+1（このターンのみ）。進化した従者は+2。',{cast:async p=>U().filter(isMine(p)).forEach(t=>buffTemp(t,t.evolvedTurn===G.turnNo?2:1))}),
+WP(30,'F','大剣',3,'力+3',{pw:3}),
+/* 水：スピード・すり抜け・相手操作・山札操作 */
+SV(31,'W','水しぶきの精',1,2,['すり抜け'],'召喚時：カードを2枚引く。',{onSummon:async u=>draw2(u.owner)}),
+SV(32,'W','潮騒の忍者',2,3,['すり抜け','疾走'],''),
+SV(33,'W','渦潮の術師',3,3,['射程2'],'召喚時：山札の上3枚を見て、1枚を山札の一番上に置く（残りはその下）。',{onSummon:async u=>{const P=G.players[u.owner];const top=P.deck.slice(0,3);if(!top.length)return;const k=await pickFromList('山札の一番上に置くカード',top,true);if(k==null)return;const id=P.deck.splice(k,1)[0];P.deck.unshift(id);log('山札の順番を操作した');}}),
+SV(34,'W','激流の騎兵',4,5,['すり抜け','疾走'],''),
+SV(35,'W','深海の門番',5,7,['壁','鉄壁'],'召喚時：相手の従者1体を相手の山札の一番上に戻す。',{onSummon:async u=>{const t=await pickUnit('山札の上に戻す相手の従者',isEnemyMon(u.owner));if(t)removeUnit(t,'top');}}),
+SV(36,'W','大渦の巨獣',6,7,['すり抜け'],'召喚時・進化時：カードを3枚引く。',{onSummon:async u=>draw3(u.owner),onEvolve:async u=>draw3(u.owner)}),
+SV(37,'W','海王リヴァイアサン',8,10,['すり抜け'],'進化時：相手の従者を2体まで相手の手札に戻す。',{onEvolve:async u=>{for(let i=0;i<2;i++){const t=await pickUnit(`手札に戻す相手の従者（${i+1}/2）`,isEnemyMon(u.owner));if(!t)break;removeUnit(t,'hand');}}}),
+SP(38,'W','突風',3,'相手の従者1体を相手の手札に戻す。',{tgt:isEnemyMon,prompt:'手札に戻す相手の従者',cast:async(p,t)=>removeUnit(t,'hand')}),
+SP(39,'W','撤退命令',0,'自分の従者1体を自分の山札の一番上に戻す。',{tgt:isMyMon,prompt:'山札の上に戻す自分の従者',cast:async(p,t)=>removeUnit(t,'top')}),
+SP(40,'W','虹の架け橋',1,'カードを2枚引く。このターン、合成進化の進化先の文明を自由に選べる。',{cast:async p=>{draw2(p);G.players[p].rainbow=true;}}),
+/* 自然：MP回復・耐久・循環・持久戦・群れ移動 */
+SV(41,'N','森の子リス',1,2,['群れ'],'召喚時：MPを1回復。',{onSummon:async u=>gainMP(u.owner,1)}),
+SV(42,'N','苔むす番人',2,5,['壁','再生'],''),
+SV(43,'N','癒しのドルイド',3,3,[],'召喚時・進化時：自分のユニット1体を選び、力を4回復。',{onSummon:async u=>{const t=await pickUnit('力を4回復する自分のユニットを選択',isMine(u.owner));if(t)heal(t,4);},onEvolve:async u=>{const t=await pickUnit('力を4回復する自分のユニットを選択',isMine(u.owner));if(t)heal(t,4);}}),
+SV(44,'N','狼の群れ長',4,5,['群れ','疾走'],''),
+SV(45,'N','大樹の巨人',5,8,['鉄壁','再生','不壊'],''),
+SV(46,'N','森の賢者',6,6,['射程2'],'召喚時：MPを2回復、カードを3枚引く。',{onSummon:async u=>{gainMP(u.owner,2);draw3(u.owner);}}),
+SV(47,'N','古の世界樹竜',8,11,['群れ','再生'],'進化時：自分のユニット全ての力を全回復。',{onEvolve:async u=>U().filter(isMine(u.owner)).forEach(t=>heal(t,99))}),
+SP(48,'N','大地の恵み',0,'MPを2回復（上限は術者の力）。',{cast:async p=>gainMP(p,2)}),
+SP(49,'N','循環の雨',1,'自分のユニット全ての力を2回復。カードを2枚引く。',{cast:async p=>{U().filter(isMine(p)).forEach(t=>heal(t,2));draw2(p);}}),
+RD(50,'N','森の大鹿',2,'力+1・移動+1・群れを得る',{pw:1,mov:1,kw:['群れ']}),
+/* 追加 */
+SV(78,'L','創光神アルカディア',20,24,['降臨','射程2','貫通'],'合成進化でのみ出せる。進化時：相手の従者を2体まで除外し、残りの相手の従者全てに3ダメージ。（除外効果を持つため、場を離れると山札に戻らず除外される）',{evoOnly:true,selfExile:true,onEvolve:async u=>{for(let i=0;i<2;i++){const t=await pickUnit(`除外する相手の従者（${i+1}/2）`,isEnemyMon(u.owner));if(!t)break;removeUnit(t,'exile');}U().filter(isEnemyMon(u.owner)).forEach(t=>dealDamage(t,3));}}),
+SV(79,'D','終末の魔神',20,24,['吸血','道連れ','押し出し'],'合成進化でのみ出せる。進化時：相手の手札を全て相手の山札に戻し、相手の術者に5ダメージ。',{evoOnly:true,onEvolve:async u=>{handToDeck(1-u.owner,99);dealDamage(heroOf(1-u.owner),5);}}),
+SV(80,'F','灼熱の神竜皇',20,26,['疾走','2回行動','先制'],'合成進化でのみ出せる。進化時：相手のユニット全て（術者も）に4ダメージ。',{evoOnly:true,onEvolve:async u=>U().filter(isEnemy(u.owner)).forEach(t=>dealDamage(t,4))}),
+SV(81,'W','蒼穹の海帝',20,24,['すり抜け','射程2'],'合成進化でのみ出せる。進化時：相手の従者全てを相手の手札に戻し、カードを3枚引く。',{evoOnly:true,onEvolve:async u=>{U().filter(isEnemyMon(u.owner)).forEach(t=>removeUnit(t,'hand'));draw3(u.owner);}}),
+SV(82,'N','世界樹の化身',20,28,['群れ','不壊','再生','鉄壁'],'合成進化でのみ出せる。進化時：自分の術者の力と上限+5、自分のユニット全ての力を全回復。',{evoOnly:true,onEvolve:async u=>{heroUp(u.owner,5);U().filter(isMine(u.owner)).forEach(t=>heal(t,99));}}),
+SV(73,'L','天光の熾天使',10,13,['降臨','射程2','貫通'],'召喚時・進化時：相手の従者全てに2ダメージ。',{onSummon:async u=>U().filter(isEnemyMon(u.owner)).forEach(t=>dealDamage(t,2)),onEvolve:async u=>U().filter(isEnemyMon(u.owner)).forEach(t=>dealDamage(t,2))}),
+SV(74,'D','冥王ネクロス',10,13,['吸血','道連れ'],'召喚時・進化時：相手の従者1体を除外し、相手の手札をランダムに2枚、相手の山札に戻す。（除外効果を持つため、場を離れると山札に戻らず除外される）',{selfExile:true,onSummon:async u=>necros(u),onEvolve:async u=>necros(u)}),
+SV(75,'F','終焉の焔竜',10,14,['疾走','2回行動'],'召喚時・進化時：相手の術者に3ダメージ。',{onSummon:async u=>dealDamage(heroOf(1-u.owner),3),onEvolve:async u=>dealDamage(heroOf(1-u.owner),3)}),
+SV(76,'W','深淵の大海神',10,13,['すり抜け'],'召喚時・進化時：相手のユニットを3体まで静止させ、カードを2枚引く。',{onSummon:async u=>abyss(u),onEvolve:async u=>abyss(u)}),
+SV(77,'N','創世の大樹',10,15,['群れ','不壊','再生'],'召喚時・進化時：自分の術者の力と上限を+3（MPの上限も上がる）。',{onSummon:async u=>heroUp(u.owner,3),onEvolve:async u=>heroUp(u.owner,3)}),
+SV(67,'L','導きの巫女',2,2,['降臨','貫通'],'召喚時：山札からコスト6のカードを1枚選んで手札に加える。',{onSummon:async u=>search6(u)}),
+SV(68,'D','冥途の案内人',2,2,[],'召喚時：山札からコスト6のカードを1枚選んで手札に加える。',{onSummon:async u=>search6(u)}),
+SV(69,'F','斥候の火鼠',2,2,['疾走'],'召喚時：山札からコスト6のカードを1枚選んで手札に加える。',{onSummon:async u=>search6(u)}),
+SV(70,'W','波間の占い師',2,2,['すり抜け'],'召喚時：山札からコスト6のカードを1枚選んで手札に加える。',{onSummon:async u=>search6(u)}),
+SV(71,'N','森の探し人',2,2,['群れ'],'召喚時：山札からコスト6のカードを1枚選んで手札に加える。',{onSummon:async u=>search6(u)}),
+SV(72,'F','炎軍の将',6,5,[],'召喚時：トークン「炎の兵」（力1・群れ・合成進化の素材にできない）を5体、このカードの周りの空きマスに出す（足りなければ自陣の空きマス）。',{onSummon:async u=>{const p=u.owner,cells=around1(u);for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(!G.board[r][c]&&zoneOK(p,r,c)&&!cells.some(([a,b])=>a===r&&b===c))cells.push([r,c]);cells.sort((x,y)=>(Math.abs(x[0]-u.r)+Math.abs(x[1]-u.c))-(Math.abs(y[0]-u.r)+Math.abs(y[1]-u.c)));let n=0;for(const [r,c] of cells){if(n>=5)break;if(G.board[r][c])continue;summon(p,97,r,c);n++;}log(`炎の兵を${n}体出した`);}}),
+SP(65,'W','静止の潮',2,'相手のユニット1体（術者も可）を静止させる：次の相手ターン、移動も攻撃もできない。',{tgt:isEnemy,prompt:'静止させる相手のユニット',cast:async(p,t)=>{t.frozen=true;fx(t,'静止','d');log(`${cardOf(t).name} は静止した（次のターン行動不可）`);}}),
+SV(66,'L','聖域の旗手',3,4,['貫通'],'場にいる間、このカードのすぐ後ろ（自陣側）の1マスも自分の召誕ゾーンになる。',{zoneBehind:true}),
+SP(53,'D','相討ちの呪い',3,'自分の従者1体を破壊し、相手の従者1体を破壊する。',{tgt:p=>u=>u.owner===p&&!u.hero&&!has(u,'不壊'),canPlay:p=>U().some(u=>u.owner!==p&&!u.hero&&!has(u,'不壊')),cantMsg:'破壊できる相手の従者がいません',prompt:'破壊する自分の従者',cast:async(p,t)=>{destroyUnit(t);processDeaths();const e=await pickUnit('破壊する相手の従者',u=>u.owner!==p&&!u.hero&&!has(u,'不壊'));if(e)destroyUnit(e);}}),
+SV(54,'D','呪われた従僕',2,3,[],'破壊された時：カードを1枚引く。',{onDeath:u=>draw(u.owner)}),
+SV(55,'D','冥界の王',7,8,[],'勝利時：倒したのが相手の従者なら、相手の手札をランダムに5枚、相手の山札に戻す。',{onWin:(u,l)=>{if(l&&!l.hero)handToDeck(1-u.owner,5);}}),
+SV(56,'D','影の盗人',2,2,[],'召喚時：相手の手札をランダムに1枚、相手の山札に戻す。',{onSummon:async u=>handToDeck(1-u.owner,1)}),
+SP(57,'D','魂の転生',1,'自分の従者1体を破壊し、そのコスト未満の従者を手札から同じマスに召喚する（MPは払わない）。',{tgt:p=>u=>u.owner===p&&!u.hero&&!has(u,'不壊')&&G.players[p].hand.some(id=>CARD[id].type==='monster'&&!CARD[id].evoOnly&&CARD[id].cost<cardOf(u).cost),prompt:'破壊する自分の従者',cast:async(p,t)=>{const k=cardOf(t).cost,r=t.r,c=t.c;destroyUnit(t);processDeaths();const P=G.players[p];const cand=[...new Set(P.hand.filter(id=>CARD[id].type==='monster'&&!CARD[id].evoOnly&&CARD[id].cost<k))];if(!cand.length||G.board[r][c])return;const i=await pickFromList(`手札から召喚する従者（コスト${k}未満）`,cand,false);const id=cand[i];P.hand.splice(P.hand.indexOf(id),1);const nu=summon(p,id,r,c);log(`${CARD[id].name} を手札から召喚`);if(CARD[id].onSummon&&(!CARD[id].canPlay||CARD[id].canPlay(p)))await CARD[id].onSummon(nu);}}),
+SV(58,'F','炎の種火',1,2,[],'合成進化の素材にするとき、コスト3として数える。',{evoCost:3}),
+SV(59,'L','虹光の天使',2,3,['降臨','貫通'],'合成進化の素材にすると、進化先の文明を自由に選べる。',{anyCiv:true}),
+SP(60,'L','強制召喚の儀',1,'相手の山札からコスト1の従者をランダムに1体、こちらが選んだ空きマスに相手の従者として出させる（召喚時効果は発動しない）。',{canPlay:p=>G.players[1-p].deck.some(id=>CARD[id].type==='monster'&&CARD[id].cost===1),cantMsg:'相手の山札にコスト1の従者がいません',cast:async p=>{const o=1-p,list=G.players[o].deck.filter(id=>CARD[id].type==='monster'&&CARD[id].cost===1);const id=list[rnd(list.length)];const c=await pickCell(`${CARD[id].name}（相手の従者）を出すマスを選択`,(r,cc)=>!unitAt(r,cc));if(!c)return;const nu=fromDeck(o,id,c.r,c.c);nu.actionsLeft=0;log(`相手の山札から ${CARD[id].name} を強制召喚`);}}),
+SV(61,'N','豊穣の守護獣',4,5,['不壊'],'勝利時：手札に「豊穣の実り」（コスト0・MP+5・使用後は除外）を得る。',{onWin:u=>{G.players[u.owner].hand.push(98);log('豊穣の実りを得た');}}),
+SP(62,'F','爆風',2,'相手のユニット1体（術者も可）に1ダメージを与え、上下左右の空きマスへ1マス吹き飛ばす。',{tgt:p=>u=>u.owner!==p&&around1(u).length>0,prompt:'吹き飛ばす相手のユニット',cast:async(p,t)=>{dealDamage(t,1);const c=await pickCell('吹き飛ばす先（隣の空きマス）',(r,cc)=>!unitAt(r,cc)&&Math.abs(r-t.r)+Math.abs(cc-t.c)===1);if(c&&G.units[t.uid])moveUnit(t,c.r,c.c);}}),
+SP(63,'W','入れ替えの渦',2,'従者2体（どちらの陣営でも可・術者は選べない）の位置を入れ替える。',{canPlay:()=>U().filter(u=>!u.hero).length>=2,cantMsg:'従者が2体以上必要です',cast:async p=>{const a=await pickUnit('入れ替える1体目（従者）',u=>!u.hero,true);if(!a)return;const b=await pickUnit('入れ替える2体目（従者）',u=>!u.hero&&u.uid!==a.uid);if(!b)return;const ar=a.r,ac=a.c;G.board[b.r][b.c]=a.uid;G.board[ar][ac]=b.uid;a.r=b.r;a.c=b.c;b.r=ar;b.c=ac;log(`${cardOf(a).name} と ${cardOf(b).name} の位置を入れ替えた`);}}),
+SP(64,'N','大地の行進',1,'自分の従者全てを同じ向きに1マス動かす（向きは1体目の隣のマスを選んで決める）。',{tgt:p=>u=>u.owner===p&&!u.hero&&around1(u).length>0,prompt:'向きを決める自分の従者',cast:async(p,t)=>{const c=await pickCell('進む向き（隣の空きマス）',(r,cc)=>!unitAt(r,cc)&&Math.abs(r-t.r)+Math.abs(cc-t.c)===1);if(!c)return;const dr=c.r-t.r,dc=c.c-t.c;const ms=U().filter(isMyMon(p)).sort((x,y)=>(y.r*dr+y.c*dc)-(x.r*dr+x.c*dc));let n=0;for(const u of ms){const nr=u.r+dr,nc=u.c+dc;if(inB(nr,nc)&&!G.board[nr][nc]){moveUnit(u,nr,nc);n++;}}log(`大地の行進：${n}体が前進`);}}),
+SV(51,'W','叡智の海竜',7,7,['すり抜け'],'勝利時：カードを5枚引く。',{onWin:u=>{for(let i=0;i<5;i++)draw(u.owner);}}),
+SV(52,'F','凱旋の覇王',7,8,['疾走'],'勝利時：自分のユニット全て（術者も）の力+5（ずっと）。',{onWin:u=>U().filter(isMine(u.owner)).forEach(t=>{t.maxPw+=5;t.pw+=5;fx(t,'力+5','h');})}),
+];
+const CARD={};CARDS.forEach(c=>CARD[c.id]=c);
+const HERO={H1:{id:'H1',name:'勇者',hp:10,kw:['群れ'],text:'群れを持つ：勇者が移動すると、元の位置の上下左右にいた味方の従者も一緒に動く。'},H2:{id:'H2',name:'狂戦士',hp:10,kw:[],text:'ウエポンを2つまで装備できる。'},H3:{id:'H3',name:'賢者',hp:10,kw:[],text:'毎ターン開始時、手札に「賢者の秘術」（コスト0・MP+2・使用後は除外）を得る。'},H4:{id:'H4',name:'忍者',hp:10,mov:2,kw:[],text:'術者が2マスまで移動できる。'}};
+const SAGE={id:99,civ:'N',name:'賢者の秘術',type:'spell',cost:0,kw:[],token:true,text:'MPを2回復（上限は術者の力）。使用後は除外される。',cast:async p=>gainMP(p,2)};
+CARD[99]=SAGE;
+CARD[97]={id:97,civ:'F',name:'炎の兵',type:'monster',cost:0,pw:1,kw:['群れ'],token:true,noEvo:true,text:'トークン。合成進化の素材にできない。場を離れると消える（山札にも手札にも戻らない）。'};
+CARD[98]={id:98,civ:'N',name:'豊穣の実り',type:'spell',cost:0,kw:[],token:true,text:'MPを5回復（上限は術者の力）。使用後は除外される。',cast:async p=>gainMP(p,5)};
+
+/* ---------- 状態とヘルパー ---------- */
+let G=null, SET=null, toastT=null;
+const U=()=>Object.values(G.units);
+const inB=(r,c)=>r>=0&&r<ROWS&&c>=0&&c<COLS;
+const unitAt=(r,c)=>{const id=G.board[r][c];return id?G.units[id]:null;};
+const around=u=>[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>inB(u.r+a,u.c+b)&&unitAt(u.r+a,u.c+b)).filter(Boolean);
+const cardOf=u=>u.hero?HERO[u.cardId]:CARD[u.cardId];
+const eqs=u=>u.equips.map(id=>CARD[id]);
+const kws=u=>{const s=new Set(cardOf(u).kw||[]);eqs(u).forEach(e=>(e.kw||[]).forEach(k=>s.add(k)));return s;};
+const has=(u,k)=>kws(u).has(k);
+const atkOf=u=>Math.max(0,u.pw);
+const hpOf=u=>u.pw;
+const rangeOf=u=>has(u,'壁')?0:has(u,'射程2')?2:1;
+const movOf=u=>(u.hero?(cardOf(u).mov||1):(has(u,'疾走')?2:1))+eqs(u).reduce((s,e)=>s+(e.mov||0),0);
+const heroOf=p=>G.units[G.players[p].heroUid];
+const inZone=(p,c)=>p===0?c<=1:c>=COLS-2;
+const extraZone=p=>U().filter(u=>u.owner===p&&!u.hero&&cardOf(u).zoneBehind).map(u=>[u.r,u.c+(p===0?-1:1)]).filter(([r,c])=>inB(r,c)&&!inZone(p,c));
+const zoneOK=(p,r,c)=>inZone(p,c)||extraZone(p).some(([a,b])=>a===r&&b===c);
+const emptyIn=p=>{for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(!G.board[r][c]&&zoneOK(p,r,c))return true;return false;};
+const locked=p=>U().filter(u=>u.owner===p).reduce((s,u)=>s+(u.hero?0:cardOf(u).cost)+eqs(u).reduce((a,e)=>a+e.cost,0),0);
+const mpCap=p=>{const h=G.units[G.players[p].heroUid];return Math.max(0,h?h.pw:0);};
+const avail=p=>Math.max(0,Math.min(G.players[p].mp,mpCap(p)));
+const upkeep=p=>U().filter(u=>u.owner===p&&!u.hero).length*UPKEEP;
+const nm=p=>esc(G.players[p].name), pn=p=>G.players[p].name;
+const myTurn=()=>!G.online||G.current===G.me, handSeat=()=>G.online?G.me:G.current;
+
+function log(m){G.log.unshift(m);if(G.log.length>80)G.log.pop();}
+function toast(m){clearTimeout(toastT);let t=document.querySelector('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.append(t);}t.textContent=m;toastT=setTimeout(()=>t.remove(),1800);}
+function fx(u,text,cls){const f={r:u.r,c:u.c,text,cls,id:Math.random()};G.fx.push(f);setTimeout(()=>{if(!G)return;G.fx=G.fx.filter(x=>x!==f);render();},900);}
+function toDeck(p,id,top){const d=G.players[p].deck;if(top)d.unshift(id);else{d.push(id);shuffle(d);}}
+function draw(p){const P=G.players[p];if(!P.deck.length){log(`${pn(p)}：山札が空で引けない`);return;}P.hand.push(P.deck.shift());log(`${pn(p)} が1枚引いた`);}
+function gainMP(p,n){const P=G.players[p],b=avail(p);P.mp=Math.min(mpCap(p),b+n);log(`${pn(p)} のMPが${P.mp-b}回復（${P.mp}）`);}
+function dealDamage(u,n,src){if(!G.units[u.uid]||n<=0)return 0;if(has(u,'鉄壁'))n=Math.max(0,n-1);if(src!=='combat'&&!u.hero&&has(u,'不壊'))n=Math.max(0,Math.min(n,u.pw-1));u.pw-=n;if(n)fx(u,'-'+n,'d');return n;}
+function heal(u,n){if(!u||!G.units[u.uid])return 0;const cap=u.maxPw+u.temp;const h=Math.max(0,Math.min(n,cap-u.pw));u.pw+=h;if(h)fx(u,'+'+h,'h');return h;}
+function buffTemp(u,n){u.temp+=n;u.pw+=n;fx(u,'力+'+n,'h');}
+function moveUnit(u,r,c){G.board[u.r][u.c]=null;u.r=r;u.c=c;G.board[r][c]=u.uid;}
+function mkUnit(p,cardId,r,c,hero){const uid='u'+(G.seq++);const base=hero?HERO[cardId].hp:CARD[cardId].pw;const u={uid,owner:p,cardId,hero,r,c,pw:base,maxPw:base,temp:0,equips:[],actionsLeft:0,moved:false,frozen:false,sealed:false,evolvedTurn:0};G.units[uid]=u;G.board[r][c]=uid;return u;}
+function summon(p,id,r,c){const u=mkUnit(p,id,r,c,false);u.actionsLeft=has(u,'2回行動')?2:1;return u;}
+async function evolved(u){u.actionsLeft=has(u,'2回行動')?2:1;u.moved=false;u.evolvedTurn=G.turnNo;fx(u,'進化！','h');log(`${cardOf(u).name} に進化！（すぐ行動できる）`);const c=cardOf(u);if(c.onEvolve)await c.onEvolve(u);processDeaths();}
+function removeUnit(u,mode){
+  if(!G.units[u.uid])return;const P=G.players[u.owner],c=cardOf(u);
+  G.board[u.r][u.c]=null;delete G.units[u.uid];if(G.sel===u.uid)G.sel=null;
+  u.equips.forEach(id=>toDeck(u.owner,id));
+  if(c.token){log(`${c.name} は消えた`);return;}
+  if(c.selfExile&&mode!=='hand'&&mode!=='exile'){if(mode==='destroy'&&c.onDeath)c.onDeath(u);P.exiled.push(u.cardId);log(`${c.name} は場を離れて除外された`);return;}
+  if(mode==='destroy'){log(`${c.name} は倒れて山札に戻った`);if(c.onDeath)c.onDeath(u);toDeck(u.owner,u.cardId);}
+  else if(mode==='hand'){P.hand.push(u.cardId);log(`${c.name} は手札に戻った`);}
+  else if(mode==='top'){toDeck(u.owner,u.cardId,true);log(`${c.name} は山札の一番上に戻った`);}
+  else if(mode==='exile'){P.exiled.push(u.cardId);log(`${c.name} は除外された`);}
+  else{toDeck(u.owner,u.cardId);log(`${c.name} は山札に戻った`);}
+}
+function processDeaths(){let again=true;while(again){again=false;for(const u of U()){if(!u.hero&&u.pw<=0){removeUnit(u,'destroy');again=true;break;}}}checkWin();}
+function checkWin(){if(G.winner!=null)return;const d0=heroOf(0).pw<=0,d1=heroOf(1).pw<=0;if(d0||d1){G.winner=d0&&d1?'draw':(d0?1:0);log(G.winner==='draw'?'引き分け！':`${pn(G.winner)} の勝利！`);}}
+
+function reach(u){
+  const res=new Set(),m=movOf(u);
+  if(has(u,'瞬間移動')){for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const d=Math.abs(r-u.r)+Math.abs(c-u.c);if(d>0&&d<=3&&!G.board[r][c])res.add(r+','+c);}return res;}
+  const thru=has(u,'すり抜け'),seen={[u.r+','+u.c]:1},q=[[u.r,u.c,0]];
+  while(q.length){const [r,c,d]=q.shift();if(d>=m)continue;
+    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const nr=r+a,nc=c+b,k=nr+','+nc;if(!inB(nr,nc)||seen[k])continue;const o=G.board[nr][nc];if(o&&!thru)continue;seen[k]=1;q.push([nr,nc,d+1]);if(!o)res.add(k);}}
+  return res;
+}
+function doMove(u,r,c){
+  const r0=u.r,c0=u.c,dr=r-r0,dc=c-c0;
+  const pack=has(u,'群れ')?[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>inB(r0+a,c0+b)&&unitAt(r0+a,c0+b)).filter(x=>x&&x.owner===u.owner&&!x.hero):[];
+  moveUnit(u,r,c);let n=0;
+  for(const x of pack){const nr=x.r+dr,nc=x.c+dc;if(inB(nr,nc)&&!G.board[nr][nc]){moveUnit(x,nr,nc);n++;}}
+  if(n)log(`群れ移動：${n}体が一緒に動いた`);
+}
+const dist=(a,b)=>Math.abs(a.r-b.r)+Math.abs(a.c-b.c);
+const canAttack=(a,d)=>d.owner!==a.owner&&rangeOf(a)>0&&dist(a,d)<=rangeOf(a);
+const targetsOf=u=>U().filter(d=>canAttack(u,d));
+
+function attack(a,d){
+  const ca=cardOf(a),cd=cardOf(d),counter=rangeOf(d)>=dist(a,d)&&rangeOf(d)>0;
+  log(`${ca.name}(${pn(a.owner)}) が ${cd.name} を攻撃`);
+  const hitA=n=>{const got=dealDamage(d,n,'combat');if(got>0&&has(a,'吸血'))heal(a,got);};
+  const hitD=n=>dealDamage(a,n,'combat');
+  if(has(a,'貫通')){const dr=Math.sign(d.r-a.r),dc=Math.sign(d.c-a.c);if(!(dr&&dc)){const br=d.r+dr,bc=d.c+dc,bu=inB(br,bc)&&unitAt(br,bc);if(bu&&bu.owner!==a.owner){log(`貫通！ ${cardOf(bu).name} にもダメージ`);dealDamage(bu,atkOf(a),'combat');}}}
+  if(has(a,'先制')){hitA(atkOf(a));if(d.pw>0&&counter)hitD(atkOf(d));}
+  else{const na=atkOf(a),nd=atkOf(d);hitA(na);if(counter)hitD(nd);}
+  const wins=[];if(d.pw<=0&&a.pw>0)wins.push([a,d]);if(a.pw<=0&&d.pw>0&&counter)wins.push([d,a]);
+  wins.forEach(([w,l])=>{const c=cardOf(w);if(c.onWin){log(`${c.name} の勝利時効果！`);c.onWin(w,l);}});
+  if(has(a,'道連れ')&&a.pw<=0&&d.pw>0&&!d.hero){if(has(d,'不壊'))log(`${cd.name} は道連れでは破壊されない`);else{log(`${ca.name} の道連れ！ ${cd.name} も破壊`);d.pw=0;}}
+  if(has(a,'押し出し')&&d.pw>0&&G.units[d.uid]){const nr=d.r+Math.sign(d.r-a.r),nc=d.c+Math.sign(d.c-a.c);if((nr!==d.r||nc!==d.c)&&inB(nr,nc)&&!G.board[nr][nc]){moveUnit(d,nr,nc);log(`${cd.name} を押し出した`);}}
+  processDeaths();
+}
+
+/* ---------- 自動進行 ---------- */
+let AUTO=true;try{AUTO=localStorage.getItem('rot2_auto')!=='0';}catch(e){}
+function playable(p,id){
+  const c=CARD[id];if(c.evoOnly)return false;if(c.cost>avail(p))return false;if(c.canPlay&&!c.canPlay(p))return false;
+  if(c.type==='monster'){const any=(c.kw||[]).includes('降臨');for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++)if(!G.board[r][cc]&&(any?!inZone(1-p,cc):zoneOK(p,r,cc)))return true;return false;}
+  if(c.type==='spell')return !c.tgt||U().some(c.tgt(p));
+  if(c.type==='weapon')return U().some(u=>u.owner===p&&eqs(u).filter(e=>e.type==='weapon').length<(u.hero&&u.cardId==='H2'?2:1));
+  return U().some(u=>u.owner===p&&!u.hero&&!eqs(u).some(e=>e.type==='ride'));
+}
+const canActU=u=>u.actionsLeft>0&&((!u.moved&&reach(u).size>0)||targetsOf(u).length>0);
+function autoCheck(){
+  clearTimeout(G.autoT);
+  if(!AUTO||!myTurn()||G.winner!=null||G.busy||G.pending||G.modal||G.handoff||G.codeOpen||G.pasteOpen||G.sel)return;
+  const p=G.current,P=G.players[p];
+  const stuck=G.phase==='start'?!P.hand.some(id=>!CARD[id].token):G.phase==='main'?!P.hand.some(id=>playable(p,id)):(!U().some(u=>u.owner===p&&canActU(u))&&!U().some(u=>u.owner===p&&hasPartner(u)));
+  if(!stuck)return;
+  const ph=G.phase,tn=G.turnNo;
+  G.autoT=setTimeout(()=>{if(!G||G.phase!==ph||G.turnNo!==tn||G.busy||G.pending||G.modal||G.sel)return;
+    if(ph==='start'){toMain();}else if(ph==='main'){toast('出せるカードがないので戦闘フェーズへ');toBattle();}else{toast('やることがないのでターン終了');log('やることがないため自動でターン終了');endTurn();}},1100);
+}
+
+/* ---------- サレンダー・退出 ---------- */
+function surrender(){
+  if(G.winner!=null)return;
+  const me=G.online?G.me:G.current;
+  if(G.online&&!myTurn()&&G.net==='room'){if(ROOM)ROOM.presence({sur:G.gid}).catch(()=>{});toast('サレンダーを相手に送りました');G.surSent=true;render();return;}
+  G.pending=null;G.modal=null;G.sel=null;G.winner=1-me;log(`${pn(me)} がサレンダーした`);log(`${pn(1-me)} の勝利！`);
+  if(G.net==='code'){G.surFlag=true;render();makeCode();}else render();
+}
+function leaveGame(){
+  if(G.online&&G.net==='room'){SET.ignoreGid=G.gid;SET.on.joined=false;if(ROOM)ROOM.presence({rc:null,g:null,dk:null,sur:null}).catch(()=>{});}
+  if(G.online&&G.net==='code'){try{localStorage.removeItem('rot3_cg');}catch(e){}}
+  clearTimeout(G.autoT);G=null;render();
+}
+
+/* ---------- 合成進化 ---------- */
+function evoCands(a,b){
+  const p=a.owner,P=G.players[p],rb=P.rainbow,ca=cardOf(a),cb=cardOf(b);
+  const free=rb||ca.anyCiv||cb.anyCiv,ec=c=>c.evoCost||c.cost;
+  const sum=ec(ca)+ec(cb),civs=[ca.civ,cb.civ];
+  const ok=id=>{const c=CARD[id];return c.type==='monster'&&!c.token&&c.cost<=sum&&(free||civs.includes(c.civ));};
+  const out=[],seen={};
+  for(const [src,list] of [['hand',P.hand],['deck',P.deck]])for(const id of list){const k=src+id;if(!seen[k]&&ok(id)){seen[k]=1;out.push({id,src});}}
+  return out.sort((x,y)=>CARD[y.id].cost-CARD[x.id].cost||(x.src==='hand'?-1:1));
+}
+const pairOK=(a,b)=>a.uid!==b.uid&&!a.hero&&!b.hero&&!cardOf(a).noEvo&&!cardOf(b).noEvo&&a.owner===b.owner&&dist(a,b)===1&&evoCands(a,b).length>0;
+const hasPartner=a=>!a.hero&&!cardOf(a).noEvo&&U().some(b=>pairOK(a,b));
+async function evolve(){
+  if(G.busy||G.pending||G.winner!=null||!myTurn())return;const p=G.current;
+  if(!U().some(u=>u.owner===p&&hasPartner(u))){toast('合成進化できる組み合わせがありません（隣り合う2体・手札か山札にコスト合計以下の従者）');return;}
+  finishSel();G.busy=true;
+  try{
+    const a=await pickUnit('合成進化：1体目の素材（進化先はこのマスに出る）',u=>u.owner===p&&hasPartner(u),true);if(!a)return;
+    const b=await pickUnit('合成進化：隣接する2体目の素材',u=>pairOK(a,u),true);if(!b)return;
+    const cand=evoCands(a,b);
+    const k=await pickFromList(`進化先（コスト${(cardOf(a).evoCost||cardOf(a).cost)+(cardOf(b).evoCost||cardOf(b).cost)}以下）を手札か山札から選ぶ`,cand.map(x=>x.id),true,cand.map(x=>x.src==='hand'?'手札':'山札'));if(k==null)return;
+    const r=a.r,c=a.c,ch=cand[k];log(`${pn(p)} の合成進化：${cardOf(a).name}＋${cardOf(b).name}（${ch.src==='hand'?'手札':'山札'}から）`);
+    const P=G.players[p];if(ch.src==='hand')P.hand.splice(P.hand.indexOf(ch.id),1);
+    removeUnit(a,'deck');removeUnit(b,'deck');
+    let nu;if(ch.src==='hand')nu=summon(p,ch.id,r,c);else nu=fromDeck(p,ch.id,r,c);await evolved(nu);
+  }finally{G.busy=false;render();}
+}
+
+/* ---------- 選択待ち（Promise） ---------- */
+function pickCell(prompt,filter,cancellable=false){
+  let any=false;for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(filter(r,c))any=true;
+  if(!any)return Promise.resolve(null);
+  return new Promise(res=>{G.pending={prompt,filter,cancellable,res};render();});
+}
+async function pickUnit(prompt,f,cancellable=false){const c=await pickCell(prompt,(r,c)=>{const u=unitAt(r,c);return !!u&&f(u);},cancellable);return c?unitAt(c.r,c.c):null;}
+function pickFromList(title,ids,cancellable=true,tags=null){return new Promise(res=>{G.modal={title,ids,res,cancellable,tags};render();});}
+
+/* ---------- ターン進行 ---------- */
+function startTurn(){
+  G.turnNo++;const p=G.current,P=G.players[p];P.rainbow=false;P.mp=mpCap(p);G.phase='start';G.sel=null;
+  for(const u of U())if(u.owner===p){u.sealed=u.frozen;u.frozen=false;u.moved=false;u.actionsLeft=u.sealed?0:(has(u,'2回行動')?2:1);if(has(u,'再生'))heal(u,1);}
+  log(`―― ${pn(p)} のターン（${Math.ceil(G.turnNo/2)}巡目）――`);
+  if(G.turnNo===1)log('先攻1ターン目はドローなし');else for(let i=0;i<DRAW;i++)draw(p);
+  if(heroOf(p).cardId==='H3'){P.hand.push(99);log(`${pn(p)} は賢者の秘術を得た`);}
+  G.handoff=!G.online;
+}
+function endTurn(){
+  if(G.busy||G.pending||!myTurn())return;finishSel();
+  for(const u of U()){if(u.temp){u.pw=Math.max(1,u.pw-u.temp);u.temp=0;}if(u.owner===G.current)u.sealed=false;}
+  G.current=1-G.current;startTurn();render();
+  if(G.net==='code')makeCode();
+}
+function toMain(){if(G.busy||G.pending||!myTurn())return;G.phase='main';log('カード出せるフェーズ');render();}
+function returnCard(i){const p=G.current,P=G.players[p],id=P.hand[i];if(id==null)return;if(CARD[id].token){toast('このカードは山札に戻せません');return;}P.hand.splice(i,1);toDeck(p,id);heroUp(p,1);P.mp=mpCap(p);render();}
+function toBattle(){if(G.busy||G.pending||!myTurn())return;G.phase='battle';log('動く・戦闘フェーズ');render();}
+function consume(u){u.actionsLeft--;u.moved=false;}
+function finishSel(){const s=G.sel&&G.units[G.sel];if(s&&s.moved)consume(s);G.sel=null;}
+
+async function playCard(i){
+  if(G.busy||G.pending||G.winner!=null)return;
+  if(!myTurn()){toast('相手のターンです');return;}
+  if(G.phase==='start'){returnCard(i);return;}
+  if(G.phase!=='main'){toast('カードは「カード出せるフェーズ」でのみ使えます');return;}
+  const p=G.current,P=G.players[p],id=P.hand[i],c=CARD[id];
+  if(c.evoOnly&&G.phase!=='start'){toast('このカードは合成進化でのみ出せます');return;}
+  if(c.cost>avail(p)){toast('MPが足りません');return;}
+  if(c.canPlay&&!c.canPlay(p)){toast(c.cantMsg||'今は使えません');return;}
+  G.busy=true;G.selHand=i;
+  try{
+    if(c.type==='monster'){
+      const any=has({cardId:id,hero:false,equips:[]},'降臨');
+      const cell=await pickCell(`${c.name} を召喚するマス（${any?'敵陣以外どこでも':'自陣の召誕ゾーン'}）`,(r,cc)=>!unitAt(r,cc)&&(any?!inZone(1-p,cc):zoneOK(p,r,cc)),true);
+      if(!cell){if(!G.cancelled)toast('召喚できる空きマスがありません');return;}
+      P.hand.splice(i,1);G.selHand=null;P.mp=avail(p)-c.cost;const u=summon(p,id,cell.r,cell.c);log(`${pn(p)} が ${c.name} を召喚（コスト${c.cost}）`);
+      if(c.onSummon)await c.onSummon(u);processDeaths();
+    }else if(c.type==='spell'){
+      let t=null;
+      if(c.tgt){if(!U().some(c.tgt(p))){toast('対象がいません');return;}t=await pickUnit(c.prompt,c.tgt(p),true);if(!t)return;}
+      P.hand.splice(i,1);G.selHand=null;P.mp=avail(p)-c.cost;log(`${pn(p)} が ${c.name} を使用`);
+      await c.cast(p,t);if(c.token||c.selfExile){P.exiled.push(id);if(c.selfExile)log(`${c.name} は除外された`);}else toDeck(p,id);processDeaths();
+    }else{
+      const ok=c.type==='weapon'?(u=>u.owner===p&&eqs(u).filter(e=>e.type==='weapon').length<(u.hero&&u.cardId==='H2'?2:1)):(u=>u.owner===p&&!u.hero&&!eqs(u).some(e=>e.type==='ride'));
+      if(!U().some(ok)){toast(c.type==='weapon'?'装備できるユニットがいません':'装備できる従者がいません');return;}
+      const t=await pickUnit(`${c.name} を装備するユニット`,ok,true);if(!t)return;
+      P.hand.splice(i,1);G.selHand=null;P.mp=avail(p)-c.cost;t.equips.push(id);if(c.pw){t.maxPw+=c.pw;t.pw+=c.pw;}log(`${cardOf(t).name} に ${c.name} を装備`);
+    }
+  }finally{G.busy=false;G.selHand=null;G.cancelled=false;render();}
+}
+
+function clickCell(r,c){
+  if(G.pending){if(G.pending.filter(r,c)){const res=G.pending.res;G.pending=null;res({r,c});}return;}
+  if(G.busy||G.winner!=null)return;
+  if(!myTurn()){toast('相手のターンです');return;}
+  const u=unitAt(r,c);
+  if(G.phase!=='battle'){if(u&&u.owner===G.current)toast('「戦闘フェーズへ」で動かせます');return;}
+  const sel=G.sel&&G.units[G.sel];
+  if(sel){
+    if(u&&u.uid===sel.uid){finishSel();render();return;}
+    if(u&&canAttack(sel,u)){attack(sel,u);if(G.units[sel.uid])consume(sel);G.sel=null;render();return;}
+    if(!u&&!sel.moved&&reach(sel).has(r+','+c)){doMove(sel,r,c);sel.moved=true;if(!targetsOf(sel).length){consume(sel);G.sel=null;}render();return;}
+    finishSel();
+  }
+  if(u&&u.owner===G.current){if(u.actionsLeft>0)G.sel=u.uid;else toast(u.sealed?'行動できない状態です':'このターンはもう動けません');}
+  render();
+}
+function cancelPick(){if(G.pending&&G.pending.cancellable){const res=G.pending.res;G.pending=null;G.cancelled=true;res(null);}}
+
+/* ---------- 描画 ---------- */
+const civDot=c=>c&&c.civ?`<i class="cv" style="background:${CIV[c.civ][1]}" title="${CIV[c.civ][0]}"></i>`:'';
+function unitHTML(u){
+  const c=cardOf(u),k=[...kws(u)].join('・'),cur=u.owner===G.current;
+  const done=cur&&G.phase==='battle'&&u.actionsLeft<=0;
+  const eq=eqs(u).map(e=>e.type==='weapon'?'⚔':'🐎').join('');
+  const stat=`<b class="pwr${u.pw<u.maxPw?' hurt':''}${u.temp?' up':''}">力 ${u.pw}</b>`;
+  return `<div class="u o${u.owner}${u.hero?' hero':''}${G.sel===u.uid?' sel':''}${done?' done':''}" data-uid="${u.uid}">
+  ${u.sealed||u.frozen?'<span class="z">止</span>':''}
+  <div><div class="n">${civDot(c)}${u.hero?'★':''}${esc(c.name)}${eq}</div><div class="k">${k}</div></div>
+  <div class="s">${stat}</div></div>`;
+}
+function cardHTML(c,attrs='',cls=''){
+  const [tn]=TYPES[c.type],cc=CIV[c.civ][1];
+  const st=c.type==='monster'?`<div class="st"><span>力 ${c.pw}</span><span>${c.kw.includes('壁')?'壁':c.kw.includes('射程2')?'射程2':''}</span></div>`:'';
+  return `<div class="card ${cls}" style="--tc:${cc}" ${attrs}><div class="cost">${c.cost}</div><div class="nm">${esc(c.name)}</div><span class="ty">${CIV[c.civ][0]}・${tn}</span><div class="tx">${c.kw&&c.kw.length?'<b>'+c.kw.join('・')+'</b><br>':''}${esc(c.text)}</div>${st}</div>`;
+}
+function detailHTML(c,u){
+  let s=`<h4>${civDot(c)}${esc(c.name)}</h4><div style="color:var(--dim)">${u&&u.hero?'術者':CIV[c.civ][0]+'文明・'+TYPES[c.type][0]}${c.cost!=null?'／コスト '+c.cost:''}</div>`;
+  if(u&&u.hero)s+=`<div>力 <b>${u.pw}/${u.maxPw}</b>${u.temp?'（このターン+'+u.temp+'）':''}　移動 <b>${movOf(u)}</b>　射程 <b>1</b>${u.owner===G.current?'　残り行動 <b>'+u.actionsLeft+'</b>':''}</div><p style="margin:6px 0">${esc(c.text)}</p>`;
+  else if(u)s+=`<div>力 <b>${u.pw}/${u.maxPw}</b>${u.temp?'（このターン+'+u.temp+'）':''}　移動 <b>${movOf(u)}</b>　射程 <b>${rangeOf(u)}</b>${u.owner===G.current?'　残り行動 <b>'+u.actionsLeft+'</b>':''}</div>`;
+  else if(c.type==='monster')s+=`<div>力 <b>${c.pw}</b>（攻撃力＝体力）</div>`;
+  if(c.text&&!(u&&u.hero))s+=`<p style="margin:6px 0">${esc(c.text)}</p>`;
+  const ks=u?[...kws(u)]:(c.kw||[]);ks.forEach(k=>s+=`<div><span class="kw">${k}</span>：${KW[k]}</div>`);
+  if(u&&u.equips.length)s+=`<div style="margin-top:6px">装備：${eqs(u).map(e=>esc(e.name)+'('+e.cost+')').join('、')}</div>`;
+  if(u&&u.sealed)s+='<div class="kw">静止中：このターン行動できない</div>';
+  if(u&&u.frozen)s+='<div class="kw">静止：次の自分のターンに行動できない</div>';
+  if(u&&!u.hero&&c.zoneBehind)s+='<div class="kw">後ろのマスが召誕ゾーンになっている</div>';
+  return s;
+}
+function manaHTML(p){
+  const P=G.players[p],cap=mpCap(p),mp=avail(p),pv=(p===G.current&&myTurn()&&G.selHand!=null&&!G.handoff)?CARD[P.hand[G.selHand]]?.cost||0:0;
+  let h='';for(let i=0;i<cap;i++){const cls=i>=mp?'e':i>=mp-pv?'pv':'';h+=`<i class="${cls}"></i>`;}
+  return `<div class="mana" style="grid-template-columns:repeat(${Math.max(cap,1)},minmax(0,1fr))">${h}</div><div class="meta">MP <b style="color:#56d1e8">${mp}</b>/${cap}（上限＝術者の力）　毎ターン開始時に全回復${P.exiled.length?`　除外 ${P.exiled.length}`:''}</div>`;
+}
+function ppHTML(p){
+  const P=G.players[p],h=heroOf(p),col=p?'var(--red)':'var(--blue)';
+  return `<div class="pp${G.current===p?' on':''}" style="--c:${col}"><h3><span>${esc(P.name)}${G.online&&p===G.me?'（あなた）':''}・術者 ${esc(cardOf(h).name)}</span><span>力 ${h.pw}/${h.maxPw}</span></h3>
+  <div class="meta">手札 ${P.hand.length}枚　山札 ${P.deck.length}枚${P.rainbow?'　<span style="color:var(--gold)">虹進化OK</span>':''}</div>${manaHTML(p)}</div>`;
+}
+function render(){
+  if(!G){renderSetup();return;}
+  const app=document.getElementById('app'),p=G.current,hs=handSeat(),P=G.players[hs];
+  const sel=G.sel&&G.units[G.sel];const mv=sel&&!sel.moved?reach(sel):new Set();const tg=sel?new Set(targetsOf(sel).map(u=>u.r+','+u.c)):new Set();
+  let cells='';const ez0=new Set(extraZone(0).map(x=>x.join(','))),ez1=new Set(extraZone(1).map(x=>x.join(',')));
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const k=r+','+c,u=unitAt(r,c);let cls='cell';if(c<=1||ez0.has(k))cls+=' z0';if(c>=6||ez1.has(k))cls+=' z1';if(c===3)cls+=' cmid';
+    if(G.pending){if(G.pending.filter(r,c))cls+=' pk';}else{if(mv.has(k))cls+=' mv';if(tg.has(k))cls+=' tg';}
+    const f=G.fx.filter(x=>x.r===r&&x.c===c).map(x=>`<span class="fx ${x.cls}">${esc(x.text)}</span>`).join('');
+    cells+=`<div class="${cls}" data-r="${r}" data-c="${c}">${u?unitHTML(u):''}${f}</div>`;
+  }
+  const hand=G.handoff?'<div style="color:var(--dim);align-self:center">手札は非表示</div>':P.hand.map((id,i)=>{const c=CARD[id];const no=G.phase==='start'?(!!c.token||!myTurn()):(!!c.evoOnly||c.cost>avail(hs)||G.phase!=='main'||!myTurn());return cardHTML(c,`data-h="${i}"`,(no?'no ':'')+(G.selHand===i?'act':''));}).join('')||'<div style="color:var(--dim);align-self:center">手札なし</div>';
+  const pr=G.pending?`<div class="prompt"><span>${esc(G.pending.prompt)}</span>${G.pending.cancellable?'<button id="cxl">キャンセル</button>':''}</div>`:
+    (G.phase==='start'&&G.winner==null&&myTurn()?`<div class="prompt" style="background:#2e3647;color:var(--ink);font-weight:400"><span>開始フェーズ：山札に戻したい手札をクリック（1枚ごとに術者の力と上限+1）。終わったら「カード出せるフェーズへ」。</span></div>`:G.phase==='battle'&&G.winner==null&&myTurn()?`<div class="prompt" style="background:#2e3647;color:var(--ink);font-weight:400"><span>${sel?`${esc(cardOf(sel).name)}：${sel.moved?'攻撃する相手を選ぶか、もう一度クリックで待機':'緑のマスへ移動／赤枠の相手を攻撃／もう一度クリックで選択解除'}`:'動かす自分のユニットをクリック（各ユニット1ターンに1回）'}</span></div>`:'');
+  const mine=myTurn()&&G.winner==null;
+  app.innerHTML=`
+  <div class="top">${ppHTML(0)}
+    <div class="center"><div class="disp" style="font-size:20px;color:${p?'var(--red)':'var(--blue)'}">${nm(p)} のターン</div>
+      <div class="phase"><span class="${G.phase==='start'?'on':''}">開始</span><span class="${G.phase==='main'?'on':''}">カード出せる</span><span class="${G.phase==='battle'?'on':''}">動く・戦闘</span></div>
+      ${G.net==='code'?`<div class="t">コード対戦</div>${!myTurn()&&G.winner==null?'<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center"><span class="t" style="align-self:center">相手のコードをこの画面で Ctrl+V</span><button class="pri" id="openpaste">貼り付け欄を開く</button><button id="showcode">自分のコードを再表示</button></div>':''}`:''}${G.net==='room'?`<div class="t">部屋 ${esc(G.code)}　${oppPeer()?'<span style="color:var(--good)">● 相手と接続中</span>':'<span style="color:var(--gold)">● 相手が接続していません</span>'}</div>`:''}
+      ${G.winner!=null?'<button class="pri" id="again">もう一度遊ぶ</button>':!myTurn()?(G.net==='code'?'':'<div class="t">相手のターンを待っています…</div>'):`<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center"><button id="evo" class="evo">合成進化</button>${G.phase==='start'?'<button class="pri" id="tomain">カード出せるフェーズへ ▶</button>':G.phase==='main'?'<button class="pri" id="tob">戦闘フェーズへ ▶</button>':'<button class="pri" id="end">ターン終了</button>'}</div>`}
+      <label class="t" style="cursor:pointer"><input type="checkbox" id="autoend" ${AUTO?'checked':''}> 自動進行</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${G.winner==null?'<button id="sur" class="sm">サレンダー</button>':''}<button id="leave" class="sm">${G.net==='room'?'部屋を出る':G.net==='code'?'対戦をやめる':'タイトルへ'}</button></div>
+    </div>${ppHTML(1)}</div>
+  <div class="mid"><div><div class="board">${cells}</div>${pr}</div>
+    <div class="side"><div class="det" id="det"><div style="color:var(--dim)">カードやユニットにカーソルを合わせると詳細が出ます。</div></div>
+    <div class="log">${G.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div></div>
+  <div class="bottom"><div class="hand">${hand}</div><div class="deck"><div>山札<br><span style="font-size:26px">${P.deck.length}</span></div></div></div>`;
+  renderOverlay();syncOut();autoCheck();
+}
+function renderOverlay(){
+  const o=document.getElementById('ovl');let h='';
+  if(G.confirm){h=`<div class="ov"><div class="box" style="max-width:420px;text-align:center"><h2 style="font-size:24px;margin:6px 0">${G.confirm==='sur'?'サレンダーしますか？':'対戦をやめて退出しますか？'}</h2><p style="color:var(--dim)">${G.confirm==='sur'?'相手の勝ちになります。':G.winner==null?'対戦は途中で終わります。':''}</p><button class="pri" id="cfyes">${G.confirm==='sur'?'サレンダーする':'退出する'}</button> <button id="cfno">やめる</button></div></div>`;}
+  else if(G.codeOpen){h=`<div class="ov"><div class="box" style="max-width:560px"><h2 style="margin:0 0 6px;font-size:22px;color:var(--gold)">${G.copied?'コピーしました！ Discordに貼ってください':'このコードを相手に送ってください'}</h2><p style="margin:0 0 8px;color:var(--dim)">Discordのチャットで Ctrl+V → Enter。相手は届いたメッセージをコピーして、このページの上で Ctrl+V するだけで続きが始まります。</p><textarea id="codebox" readonly rows="6" style="width:100%;font:13px monospace;background:#141925;color:var(--ink);border-radius:8px;padding:8px;word-break:break-all">${esc(G.codeOut||'作成中…')}</textarea><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><span style="color:var(--dim);font-size:12px;align-self:center">${(G.codeOut||'').length}文字</span><button class="pri" id="copycode">コピー</button><button id="closecode">閉じる</button></div></div></div>`;}
+  else if(G.pasteOpen){h=`<div class="ov"><div class="box" style="max-width:560px"><h2 style="margin:0 0 6px;font-size:22px">相手から届いたコードを貼る</h2><textarea id="pastebox" rows="6" placeholder="R2z:… で始まるコード" style="width:100%;background:#141925;color:var(--ink);border-radius:8px;padding:8px;font:16px monospace"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="pri" id="loadpaste">読み込む</button><button id="closepaste">閉じる</button></div></div></div>`;}
+  else if(G.modal){h=`<div class="ov"><div class="box"><h2 style="margin:0 0 6px;font-size:20px">${esc(G.modal.title)}</h2><div class="pick">${G.modal.ids.map((id,i)=>`<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${cardHTML(CARD[id],`data-m="${i}"`)}${G.modal.tags?`<span class="t" style="font-weight:800;color:${G.modal.tags[i]==='手札'?'var(--gold)':'var(--dim)'}">${G.modal.tags[i]}</span>`:''}</div>`).join('')}</div>${G.modal.cancellable?'<button id="mcx">やめる</button>':''}</div></div>`;}
+  else if(G.winner!=null&&!G.winClosed){h=`<div class="ov"><div class="box" style="max-width:420px;text-align:center"><h2 style="color:var(--gold);font-size:34px;margin:6px 0">${G.winner==='draw'?'引き分け':nm(G.winner)+' の勝利！'}</h2><p>盤面を見る場合は閉じてください。</p><button class="pri" id="again2">もう一度遊ぶ</button> ${G.net==='code'&&G.current===G.me?'<button id="showcode">結果コードを送る</button> ':''}<button id="closewin">閉じる</button></div></div>`;}
+  else if(G.handoff){const p=G.current;h=`<div class="ov"><div class="box" style="max-width:440px;text-align:center"><h2 style="font-size:30px;margin:6px 0;color:${p?'var(--red)':'var(--blue)'}">${nm(p)} のターン</h2><p>相手に手札が見えないよう、端末を渡してから開始してください。</p><button class="pri" id="go">ターン開始</button></div></div>`;}
+  o.innerHTML=h;
+}
+document.addEventListener('click',e=>{
+  if(!G){setupClick(e);return;}
+  const t=e.target;
+  const m=t.closest('[data-m]');if(m&&G.modal){const res=G.modal.res;G.modal=null;res(+m.dataset.m);return;}
+  if(G.online&&!G.modal&&t.closest('.hand')&&!myTurn())return;
+  const cell=t.closest('.cell');if(cell&&!G.handoff&&!G.modal){clickCell(+cell.dataset.r,+cell.dataset.c);return;}
+  const hc=t.closest('[data-h]');if(hc&&!G.modal){playCard(+hc.dataset.h);return;}
+  const id=t.id;
+  if(id==='mcx'&&G.modal){const res=G.modal.res;G.modal=null;res(null);render();}
+  else if(id==='cxl')cancelPick();
+  else if(id==='evo')evolve();
+  else if(id==='sur'){if(G.busy||G.pending)return;G.confirm='sur';render();}
+  else if(id==='leave'){if(G.busy)return;G.confirm='leave';render();}
+  else if(id==='cfno'){G.confirm=null;render();}
+  else if(id==='cfyes'){const k=G.confirm;G.confirm=null;if(k==='sur')surrender();else leaveGame();}
+  else if(id==='tob')toBattle();
+  else if(id==='tomain')toMain();
+  else if(id==='end')endTurn();
+  else if(id==='go'){G.handoff=false;render();}
+  else if(id==='closewin'){G.winClosed=true;render();}
+  else if(id==='copycode'){copyText(G.codeOut);}
+  else if(id==='closecode'){G.codeOpen=false;render();}
+  else if(id==='showcode'){G.winClosed=true;makeCode();}
+  else if(id==='openpaste'){G.pasteOpen=true;render();setTimeout(()=>{const b=document.getElementById('pastebox');if(b)b.focus();},0);}
+  else if(id==='closepaste'){G.pasteOpen=false;render();}
+  else if(id==='loadpaste'){loadStateCode(document.getElementById('pastebox').value);}
+  else if(id==='again'||id==='again2'){if(G.online){SET.ignoreGid=G.gid;if(ROOM)ROOM.presence({g:null}).catch(()=>{});}G=null;pubLobby();render();}
+});
+document.addEventListener('contextmenu',e=>{if(G&&G.pending&&G.pending.cancellable){e.preventDefault();cancelPick();}});
+document.addEventListener('mouseover',e=>{
+  if(!G)return;const det=document.getElementById('det');if(!det)return;
+  const u=e.target.closest('[data-uid]');if(u&&G.units[u.dataset.uid]){const x=G.units[u.dataset.uid];det.innerHTML=detailHTML(cardOf(x),x);return;}
+  const h=e.target.closest('[data-h]');if(h){const id=G.players[handSeat()].hand[+h.dataset.h];if(id)det.innerHTML=detailHTML(CARD[id]);}
+});
+document.addEventListener('paste',e=>{
+  const tg=e.target;if(tg&&(tg.tagName==='TEXTAREA'||tg.tagName==='INPUT'))return;
+  const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(!/R2z?:/.test(t))return;
+  e.preventDefault();
+  if(G&&G.net==='code'){loadStateCode(t);return;}
+  if(!G&&SET&&SET.mode==='code'){if(SET.on.seat===1)joinInvite(t);else loadStateCode(t);}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&G)cancelPick();});
+document.addEventListener('change',e=>{if(e.target.id==='autoend'){AUTO=e.target.checked;try{localStorage.setItem('rot2_auto',AUTO?'1':'0');}catch(x){}if(G)render();}});
+
+/* ---------- セットアップ・デッキ編集 ---------- */
+function randomDeck(){
+  const cnt={},deck=[];
+  const add=(pool,n)=>{let g=0;while(n>0&&g++<5000){const c=pool[rnd(pool.length)];if((cnt[c.id]||0)<3){cnt[c.id]=(cnt[c.id]||0)+1;deck.push(c.id);n--;}}};
+  const civs=shuffle(Object.keys(CIV)).slice(0,2),pool=CARDS.filter(c=>civs.includes(c.civ)&&!c.banned);
+  add(pool.filter(c=>c.type==='monster'&&!c.banned),17);add(pool.filter(c=>c.type!=='monster'&&!c.banned),7);
+  return deck.sort((a,b)=>a-b);
+}
+function loadDeck(i){try{const d=JSON.parse(localStorage.getItem('rot4_deck_'+i)||'null');if(Array.isArray(d)&&validDeck(d))return d;}catch(e){}return randomDeck();}
+function saveDeck(i,d){try{localStorage.setItem('rot4_deck_'+i,JSON.stringify(d));}catch(e){}}
+function validDeck(d){if(!Array.isArray(d)||d.length!==DECK)return false;const c={};for(const id of d){if(!CARD[id]||CARD[id].token||CARD[id].banned)return false;c[id]=(c[id]||0)+1;if(c[id]>3)return false;}return true;}
+const newCode=()=>Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)]).join('');
+function initSetup(){SET={mode:'online',players:[{name:'プレイヤー1',hero:'H1',deck:loadDeck(0)},{name:'プレイヤー2',hero:'H2',deck:loadDeck(1)}],edit:null,filter:'all',on:{code:newCode(),seat:0,joined:false},ignoreGid:null};
+  try{const n=localStorage.getItem('rot_name');if(n)SET.players[0].name=n;}catch(e){}}
+function deckSummary(d){const t={monster:0,spell:0,weapon:0,ride:0},cv={};d.forEach(id=>{t[CARD[id].type]++;cv[CARD[id].civ]=(cv[CARD[id].civ]||0)+1;});return `${Object.keys(CIV).filter(k=>cv[k]).map(k=>CIV[k][0]+cv[k]).join(' ')}／従者${t.monster}・スペル${t.spell}・装備${t.weapon+t.ride}`;}
+function playerPanel(i,title,col){const P=SET.players[i];return `<div class="sp" style="--c:${col}"><h2 style="margin:0 0 8px;font-size:18px">${title}</h2>
+    <input data-name="${i}" value="${esc(P.name)}" maxlength="12" aria-label="名前">
+    <div class="heroes">${Object.values(HERO).map(h=>`<div class="hc${P.hero===h.id?' on':''}" data-hero="${i}:${h.id}"><b>${h.name}</b>力 ${h.hp}<br>${h.text}</div>`).join('')}</div>
+    <div>デッキ ${P.deck.length}/${DECK}枚 <span style="color:var(--dim);font-size:12px">${deckSummary(P.deck)}</span></div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button data-ed="${i}">デッキ編集</button><button data-rand="${i}">おまかせ構築</button></div></div>`;}
+function renderSetup(){
+  if(!SET)initSetup();
+  const app=document.getElementById('app'),on=SET.on,ol=SET.mode==='online',cm=SET.mode==='code';
+  const tabs=`<div style="display:flex;gap:8px;margin-bottom:14px"><button data-mode="online" ${ol?'class="pri"':''}>ネット対戦</button><button data-mode="code" ${cm?'class="pri"':''}>コードで対戦（公開リンク可）</button><button data-mode="local" ${SET.mode==='local'?'class="pri"':''}>この端末で2人</button></div>`;
+  let cg=null;try{cg=JSON.parse(localStorage.getItem('rot3_cg')||'null');}catch(e){}
+  const ta=(id,ph)=>`<textarea id="${id}" rows="4" placeholder="${ph}" style="width:100%;font:16px monospace;background:#141925;color:var(--ink);border-radius:8px;padding:8px;border:1px solid #556"></textarea>`;
+  const body=cm?`<div class="sg">${playerPanel(0,'あなた','var(--gold)')}
+    <div class="sp" style="--c:${on.seat?'var(--red)':'var(--blue)'}"><h2 style="margin:0 0 8px;font-size:18px">コードで対戦</h2>
+      <div style="font-size:13px;color:var(--dim)">自分の陣営</div>
+      <div style="display:flex;gap:8px;margin:4px 0 12px"><button data-seat="0" ${on.seat===0?'class="pri"':''}>青（先攻）</button><button data-seat="1" ${on.seat===1?'class="pri"':''}>赤（後攻）</button></div>
+      ${on.seat===0?`<p style="margin:0 0 6px">① 招待コードを作ってDiscordで赤の人に送る</p><button class="pri" id="mkinv">招待コードを作る</button>${SET.inv?`<textarea readonly rows="3" style="width:100%;margin-top:8px;font:13px monospace;background:#141925;color:var(--ink);border-radius:8px;padding:8px;word-break:break-all">${esc(SET.inv)}</textarea><button id="copyinv">コピー</button> <span style="color:var(--dim);font-size:12px">${SET.inv.length}文字</span>`:''}
+        <p style="margin:12px 0 6px">② 赤の人から届いた開始コードを貼る</p>${ta('stin','R2z:… で始まるコード')}<button class="pri" id="loadst" style="margin-top:6px">読み込んで開始</button>`
+      :`<p style="margin:0 0 6px">① 青の人から届いた招待コードを貼る</p>${ta('invin','R2z:… で始まるコード')}<button class="pri" id="joininv" style="margin-top:6px">参加して開始コードを作る</button><p style="color:var(--dim);font-size:13px">② 表示された開始コードを青の人に送ると対戦が始まります。</p>`}
+      ${cg&&cg.st&&cg.st.w==null?`<div style="margin-top:12px;border-top:1px solid #ffffff20;padding-top:10px"><button id="resume">前回のコード対戦の続きを開く</button></div>`:''}
+    </div></div>`
+  :ol?`<div class="sg">${playerPanel(0,'あなた','var(--gold)')}
+    <div class="sp" style="--c:${on.seat?'var(--red)':'var(--blue)'}"><h2 style="margin:0 0 8px;font-size:18px">部屋</h2>
+      <label style="font-size:13px;color:var(--dim)">部屋コード（相手と同じコードにする）</label>
+      <div style="display:flex;gap:8px;margin:4px 0 10px"><input id="code" value="${esc(on.code)}" maxlength="20" ${on.joined?'disabled':''} aria-label="部屋コード"><button id="newcode" ${on.joined?'disabled':''}>作り直す</button></div>
+      <div style="font-size:13px;color:var(--dim)">自分の陣営</div>
+      <div style="display:flex;gap:8px;margin:4px 0 12px"><button data-seat="0" ${on.seat===0?'class="pri"':''} ${on.joined?'disabled':''}>青（先攻）</button><button data-seat="1" ${on.seat===1?'class="pri"':''} ${on.joined?'disabled':''}>赤（後攻）</button></div>
+      ${on.joined?'<button id="leave">部屋を出る</button>':`<button class="pri" id="join" ${ROOMSTATE==='ok'?'':'disabled'}>部屋に入る</button>`}
+      <div id="lobby" style="margin-top:12px"></div></div></div>`
+  :`<div class="sg">${playerPanel(0,'青陣（先攻）','var(--blue)')}${playerPanel(1,'赤陣（後攻）','var(--red)')}</div>
+  <div style="text-align:center;margin-top:16px"><button class="pri" id="start" style="font-size:18px;padding:10px 36px">対戦開始</button></div>`;
+  app.innerHTML=`<div class="setup"><h1>サモナーズ・フロンティア</h1><p class="lead">${cm?'公開リンクのままでも遊べる方式です。ターン終了時にコードが自動でコピーされるので、Discordに貼る→相手はこのページで Ctrl+V、で進みます。お互いにDiscordで画面共有をすると、相手の動きをリアルタイムで見られます。':ol?'Discordで通話しながら、それぞれ自分のPCでこのページを開いて対戦します。':'1台の端末を2人で交代して遊びます。'}</p>${tabs}${body}
+  <details class="rules" ${ol?'':'open'}><summary>ネット対戦のやり方</summary><ol>
+  <li>このページのURLを相手に送り、相手にも開いてもらう。</li>
+  <li>片方が「青（先攻）」、もう片方が「赤（後攻）」を選ぶ。部屋コードをDiscordで伝え、2人とも同じコードで「部屋に入る」。</li>
+  <li>2人がそろったら、青の人が「対戦開始」を押す。盤面は自動で同期し、手札は自分の分だけ見える。</li>
+  <li>ページを再読み込みしても、同じコード・同じ陣営で入り直せば続きから遊べる。</li></ol></details>
+  <details class="rules"><summary>ルール</summary><ul>
+  <li><b>勝利条件</b>：相手の術者の力を0にする。術者も力（攻撃力＝体力）で戦い、盤上、従者と同じく上下左右に1マス動ける。従者を無視して術者を直接狙う奇襲もあり。</li>
+  <li><b>盤面</b>：8×5マス。左2列が青、右2列が赤の召誕ゾーン。従者は自分の召誕ゾーンにだけ召喚できる（「降臨」持ち＝主に光は、敵陣以外どこでも可）。</li>
+  <li><b>力</b>：従者は攻撃力と体力が同じ「力」1つだけ。ダメージを受けると攻撃力も下がる。「壁」は攻撃範囲を持たず、攻撃も反撃もしない。</li>
+  <li><b>術者</b>（全員力10で開始）：勇者＝群れを持つ／狂戦士＝ウエポンを2つ装備できる／賢者＝毎ターン「賢者の秘術」（MP+2、使うと除外）を得る／忍者＝2マスまで移動できる。</li>
+  <li><b>MP</b>：<b>MPの上限＝自分の術者の今の力</b>。毎ターン開始時に上限まで全回復する。カードを出すとコスト分減る。術者がダメージを受けると上限も下がり、力が増えると上がる。場のカードの維持費（兵站）はない。</li>
+  <li><b>ターンの流れ</b>：開始時にMP全回復・1枚引く → ⓪開始フェーズ（手札を好きなだけ山札に戻せる。1枚ごとに術者の力と上限+1、MPも増える）→ ①カード出せる → ②動く・戦闘 → ターン終了。</li>
+  <li><b>静止</b>：次の自分のターン、移動も攻撃もできない（水の「静止の潮」）。</li>
+  <li><b>不壊</b>：カード効果の破壊・ダメージでは倒れない（効果ダメージでは力が1残る）。戦闘では倒れる。</li>
+  <li><b>勝利時</b>：そのユニットが戦闘（攻撃でも反撃でも）で相手を倒し、自分は生き残った時に発動する効果。</li>
+  <li><b>自動進行</b>：出せるカードがなければ戦闘フェーズへ、動けるユニットも合成進化もなければターン終了へ自動で進む（画面上部のチェックで切り替え）。</li>
+  <li><b>行動</b>：召喚したターンから動ける。1回の行動で「移動（基本1マス）→隣の敵を攻撃」。攻撃された側は射程が届けば反撃。火は2マス移動、水はすり抜け、光は瞬間移動、自然は群れ移動、闇は強制移動が得意。</li>
+  <li><b>合成進化</b>：自分のターンならいつでも（戦闘フェーズ中も）可。隣り合う自分の従者2体（コストx・y）を山札に戻し、<b>コストx+y以下の従者を手札か山札から</b>1体目の位置に出す。<b>文明が違う2体でもよく、進化先は素材どちらかの文明</b>（虹光の天使・虹の架け橋なら文明自由）。MPは使わず、出た従者はすぐ移動＋攻撃できる。連続で進化できる。</li>
+  <li><b>山札</b>：墓地はない。倒れた従者・使ったスペルは山札に戻してシャッフル。水だけは「山札の上に戻す」「順番操作」ができる。光と闇の強い効果は「除外」で完全に消す。</li>
+  <li><b>デッキ</b>：24枚・同じカード3枚まで・禁止カードは入れられない（浄化の光・転移の大司祭・冥府の召喚師）・初期手札5枚・ターン開始時に1枚引く（先攻1ターン目は引かない）。合成進化は文明が違っても可能なので、多色デッキも組みやすい。</li></ul></details></div>`;
+  renderLobby();renderSetupOverlay();
+}
+function renderLobby(){
+  const el=document.getElementById('lobby');if(!el||!SET)return;const on=SET.on;
+  if(ROOMSTATE==='connecting'){el.innerHTML='<span style="color:var(--dim)">通信の準備中…</span>';return;}
+  if(ROOMSTATE!=='ok'){el.innerHTML='<span style="color:var(--gold)">通信の準備ができませんでした。インターネットにつながっているか確認して、ページを再読み込みしてください。</span>';return;}
+  if(!on.joined){el.innerHTML='<span style="color:var(--dim)">コードを決めて「部屋に入る」を押し、Discordで相手にコードを伝えてください。</span>';return;}
+  const o=oppPeer(),dup=PEERS.some(x=>!x.sameTab&&x.presence&&x.presence.rc===on.code&&x.presence.seat===on.seat);
+  let h=`<div>部屋 <b>${esc(on.code)}</b> に入室中（${on.seat?'赤・後攻':'青・先攻'}）</div>`;
+  const ps=ROOM&&ROOM.status?ROOM.status():'';
+  if(ps==='taken')h+='<div style="color:var(--gold)">この部屋のこの陣営は、ほかの人が使っています。陣営か部屋コードを変えて入り直してください。</div>';
+  if(ps==='error')h+='<div style="color:var(--gold)">通信サーバーにつながりません。少し待って入り直してください。</div>';
+  if(ps==='connecting')h+='<div style="color:var(--dim)">通信の準備中…</div>';
+  if(dup)h+='<div style="color:var(--gold)">同じ陣営の人がもう1人います。どちらかが陣営を変えてください。</div>';
+  if(!o)h+='<div style="color:var(--dim)">相手の入室を待っています…</div>';
+  else{const op=o.presence,ok=validDeck(op.dk)&&HERO[op.hr];
+    h+=`<div style="color:var(--good)">相手：${esc(String(op.nm||'').slice(0,12))}（${HERO[op.hr]?HERO[op.hr].name:'?'}）${ok?'準備OK':'デッキ準備中'}</div>`;
+    if(on.seat===0)h+=`<button class="pri" id="ostart" style="margin-top:8px" ${ok&&!dup&&validDeck(SET.players[0].deck)?'':'disabled'}>対戦開始</button>`;
+    else h+='<div style="color:var(--dim)">青の人が対戦を開始するのを待っています…</div>';}
+  el.innerHTML=h;
+}
+function renderSetupOverlay(){
+  const o=document.getElementById('ovl');if(SET.edit==null){o.innerHTML='';return;}
+  const d=SET.work,cnt={};d.forEach(id=>cnt[id]=(cnt[id]||0)+1);const f=SET.filter;
+  const list=CARDS.filter(c=>f==='all'||c.civ===f);
+  o.innerHTML=`<div class="ov"><div class="box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0;font-size:20px">デッキ編集：${esc(SET.players[SET.edit].name)}　<span style="color:${d.length===DECK?'var(--good)':'var(--gold)'}">${d.length}/${DECK}</span></h2>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${[['all','すべて'],...Object.entries(CIV).map(([k,v])=>[k,v[0]])].map(([k,v])=>`<button data-f="${k}" ${f===k?'class="pri"':''}>${v}</button>`).join('')}</div></div>
+  <p style="color:var(--dim);font-size:12px;margin:6px 0">${deckSummary(d)}</p>
+  <div class="ed">${list.map(c=>`<div class="er" style="--tc:${CIV[c.civ][1]}"><div class="i"><b>${c.cost}　${esc(c.name)}</b> <span style="color:var(--dim)">${CIV[c.civ][0]}・${TYPES[c.type][0]}</span><br>${c.type==='monster'?`力${c.pw} ${c.kw.join('・')}`:esc(c.text)}${c.type==='monster'&&c.text?'<br>'+esc(c.text):''}</div>${c.banned?'<span style="color:#ff7b6b;font-weight:800">禁止</span>':`<button data-dm="${c.id}">−</button><span class="q">${cnt[c.id]||0}</span><button data-dp="${c.id}">＋</button>`}</div>`).join('')}</div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="eclr">全部外す</button><button id="efill">残りをおまかせで埋める</button><button id="ecx">キャンセル</button><button class="pri" id="eok" ${d.length===DECK?'':'disabled'}>決定</button></div></div></div>`;
+}
+function setupClick(e){
+  const t=e.target.closest('button,[data-hero]');if(!t)return;const ds=t.dataset;
+  if(ds.hero){const [i,h]=ds.hero.split(':');SET.players[+i].hero=h;pubLobby();renderSetup();return;}
+  if(ds.mode){SET.mode=ds.mode;renderSetup();return;}
+  if(ds.seat!=null){SET.on.seat=+ds.seat;renderSetup();return;}
+  if(ds.rand!=null){SET.players[+ds.rand].deck=randomDeck();pubLobby();renderSetup();return;}
+  if(ds.ed!=null){SET.edit=+ds.ed;SET.work=[...SET.players[SET.edit].deck];renderSetupOverlay();return;}
+  if(ds.f){SET.filter=ds.f;renderSetupOverlay();return;}
+  if(ds.dp){const id=+ds.dp;if(SET.work.length>=DECK)toast(DECK+'枚までです');else if(SET.work.filter(x=>x===id).length>=3)toast('同じカードは3枚まで');else SET.work.push(id);renderSetupOverlay();return;}
+  if(ds.dm){const id=+ds.dm,k=SET.work.indexOf(id);if(k>=0)SET.work.splice(k,1);renderSetupOverlay();return;}
+  const id=t.id;
+  if(id==='eclr'){SET.work=[];renderSetupOverlay();}
+  else if(id==='efill'){let g=0;while(SET.work.length<DECK&&g++<5000){const c=CARDS[rnd(CARDS.length)];if(c.banned)continue;if(SET.work.filter(x=>x===c.id).length<3)SET.work.push(c.id);}renderSetupOverlay();}
+  else if(id==='ecx'){SET.edit=null;renderSetupOverlay();}
+  else if(id==='eok'){const d=SET.work.sort((a,b)=>a-b);SET.players[SET.edit].deck=d;saveDeck(SET.edit,d);SET.edit=null;pubLobby();renderSetup();}
+  else if(id==='start')startLocal();
+  else if(id==='newcode'){SET.on.code=newCode();renderSetup();}
+  else if(id==='join')joinRoom();
+  else if(id==='leave'){SET.on.joined=false;if(ROOM)ROOM.presence({rc:null,g:null,dk:null}).catch(()=>{});renderSetup();}
+  else if(id==='ostart')startOnline();
+  else if(id==='mkinv')makeInvite();
+  else if(id==='copyinv')copyText(SET.inv);
+  else if(id==='joininv')joinInvite(document.getElementById('invin').value);
+  else if(id==='loadst')loadStateCode(document.getElementById('stin').value);
+  else if(id==='resume'){try{const b=JSON.parse(localStorage.getItem('rot3_cg'));if(adopt(b.st,{net:'code',seat:b.seat?1:0,code:''})){G.rev=+b.st.rv||0;render();}}catch(e){toast('続きを開けませんでした');}}
+}
+document.addEventListener('input',e=>{if(!SET||G)return;
+  if(e.target.dataset.name!=null){const i=+e.target.dataset.name;SET.players[i].name=e.target.value.trim()||('プレイヤー'+(i+1));if(i===0)try{localStorage.setItem('rot_name',SET.players[0].name);}catch(x){}pubLobby();}
+  if(e.target.id==='code')SET.on.code=e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g,'');});
+function createGame(seats){
+  G={board:Array.from({length:ROWS},()=>Array(COLS).fill(null)),units:{},seq:1,players:[],current:0,turnNo:0,phase:'main',log:[],fx:[],sel:null,pending:null,modal:null,busy:false,selHand:null,winner:null,handoff:true,online:false,me:0,rev:0};
+  seats.forEach((S0,i)=>{const P={name:S0.name,deck:shuffle([...S0.deck]),hand:[],mp:HERO[S0.hero].hp,exiled:[],rainbow:false};G.players.push(P);
+    const h=mkUnit(i,S0.hero,2,i?COLS-1:0,true);P.heroUid=h.uid;for(let k=0;k<5;k++)P.hand.push(P.deck.shift());});
+  log('対戦開始！');
+}
+function startLocal(){
+  if(!SET.players.every(P=>validDeck(P.deck))){toast('デッキは'+DECK+'枚にしてください');return;}
+  createGame(SET.players);startTurn();render();
+}
+
+/* ---------- コードで対戦 ---------- */
+function copyText(t){if(!t)return;try{navigator.clipboard.writeText(t).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした。枠内を選択してコピーしてください'));}catch(e){toast('枠内を選択してコピーしてください');}}
+async function enc(obj){
+  let bytes=new TextEncoder().encode(JSON.stringify(obj)),pre='R2';
+  if(typeof CompressionStream!=='undefined'){bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());pre='R2z';}
+  let bin='';for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+  return pre+':'+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function dec(str){
+  const m=String(str||'').slice(0,30000).replace(/\s+/g,'').match(/(R2z?):([A-Za-z0-9_-]+)/);if(!m)throw new Error('形式が違います');
+  let b=m[2].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';
+  const bin=atob(b);let bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  if(m[1]==='R2z')bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function makeInvite(){
+  const P=SET.players[0];if(!validDeck(P.deck)){toast('デッキを'+DECK+'枚にしてください');return;}
+  SET.inv=await enc({k:'inv',gid:newCode()+newCode(),nm:P.name.slice(0,12),hr:P.hero,dk:P.deck});renderSetup();
+}
+async function joinInvite(txt){
+  let iv;try{iv=await dec(txt);}catch(e){toast('招待コードを読み込めませんでした');return;}
+  if(!iv||iv.k!=='inv'||!validDeck(iv.dk)||!HERO[iv.hr]){toast('招待コードではないようです');return;}
+  const me=SET.players[0];if(!validDeck(me.deck)){toast('デッキを'+DECK+'枚にしてください');return;}
+  createGame([{name:String(iv.nm||'相手').slice(0,12),hero:iv.hr,deck:iv.dk},{name:me.name,hero:me.hero,deck:me.deck}]);
+  Object.assign(G,{online:true,net:'code',me:1,gid:String(iv.gid),code:'',handoff:false});startTurn();render();makeCode();
+}
+async function makeCode(){
+  if(!G)return;const s=ser(),k=JSON.stringify(s);
+  if(k!==G.lastKey){G.lastKey=k;G.rev++;}
+  s.rv=G.rev;s.l=s.l.slice(0,8);if(G.surFlag)s.sur=1;
+  try{localStorage.setItem('rot3_cg',JSON.stringify({seat:G.me,st:s}));}catch(e){}
+  G.codeOpen=true;G.codeOut='';render();
+  G.codeOut=await enc(s);G.copied=false;render();
+  try{await navigator.clipboard.writeText(G.codeOut);G.copied=true;render();}catch(e){}
+}
+async function loadStateCode(txt){
+  let st;try{st=await dec(txt);}catch(e){toast('コードを読み込めませんでした。全部コピーできているか確認してください');return;}
+  if(!st||st.v!==3){toast('対戦のコードではないようです（古い版のコードかもしれません）');return;}
+  const seat=G?G.me:SET.on.seat;
+  if(G&&G.gid===st.gid&&(+st.rv||0)<=G.rev&&!(st.sur&&G.winner==null)){toast('このコードは読み込み済みか、古いコードです');return;}
+  if(G&&G.gid!==st.gid&&G.winner==null){toast('別の対戦のコードです');return;}
+  if(st.sur&&G&&G.gid===st.gid&&G.winner==null){G.winner=st.w==='draw'?'draw':(st.w?1:0);log(`${pn(1-G.winner)} がサレンダーした`);G.pasteOpen=false;G.winClosed=false;render();return;}
+  if(!adopt(st,{net:'code',seat,code:''})){toast('コードの中身が壊れているようです');return;}
+  G.pasteOpen=false;render();toast(myTurn()?'あなたのターンです':'読み込みました');
+}
+
+/* ---------- ネット対戦（room capability） ---------- */
+
+/* ---------- ネット対戦（PeerJS / WebRTC。room 互換のアダプター） ---------- */
+function makePeerRoom(){
+  let peer=null,conn=null,me={},other=null,hs=[],key='',retryT=null,st='idle',code='',seat=0;
+  const pid=(c,s)=>'summoners-frontier-v1-'+c+'-'+s;
+  const fire=()=>{const peers=[{peer:'me',isMe:true,sameTab:true,kind:'viewer',guest:false,by:null,presence:Object.freeze({...me}),updatedAt:Date.now()}];
+    if(other)peers.push({peer:'opp',isMe:false,sameTab:false,kind:'viewer',guest:false,by:null,presence:Object.freeze({...other}),updatedAt:Date.now()});
+    hs.forEach(h=>{try{h({peers,joined:[],left:[],updated:[]});}catch(e){console.error(e);}});};
+  const send=()=>{if(conn&&conn.open){try{conn.send({t:'p',p:me});}catch(e){}}};
+  const attach=(c,incoming)=>{
+    if(conn&&conn!==c){if(!incoming&&conn.open){try{c.close();}catch(e){}return;}const old=conn;conn=null;try{old.close();}catch(e){}}
+    conn=c;
+    c.on('open',()=>{st='linked';send();fire();});
+    c.on('data',d=>{if(d&&d.t==='p'&&d.p&&typeof d.p==='object'){other=d.p;fire();}});
+    c.on('close',()=>{if(conn===c){conn=null;other=null;st=peer&&!peer.destroyed?'open':'idle';fire();}});
+    c.on('error',()=>{});
+    if(c.open){st='linked';send();}
+  };
+  function teardown(){clearInterval(retryT);retryT=null;if(conn){try{conn.close();}catch(e){}}conn=null;other=null;if(peer){try{peer.destroy();}catch(e){}}peer=null;key='';st='idle';}
+  function tryConnect(){if(!peer||peer.destroyed||peer.disconnected)return;if(conn&&conn.open)return;attach(peer.connect(pid(code,1-seat),{reliable:true}));}
+  function setup(c,s){
+    teardown();code=c;seat=s;key=c+'/'+s;st='connecting';
+    peer=new Peer(pid(c,s),{debug:0});
+    peer.on('open',()=>{st='open';fire();if(seat===1){tryConnect();retryT=setInterval(tryConnect,4000);}});
+    peer.on('connection',x=>attach(x,true));
+    peer.on('error',e=>{const t=e&&e.type;if(t==='unavailable-id'){st='taken';}else if(t==='peer-unavailable'){}else if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'){st='error';}fire();});
+    peer.on('disconnected',()=>{if(peer&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
+  }
+  return {
+    presence:async patch=>{
+      for(const k in patch){if(patch[k]===null)delete me[k];else me[k]=patch[k];}
+      if('rc' in patch){if(patch.rc==null)teardown();else{const nk=patch.rc+'/'+(me.seat|0);if(nk!==key)setup(patch.rc,me.seat|0);}}
+      send();fire();
+    },
+    onPeers:h=>{hs.push(h);setTimeout(fire,0);return()=>{};},
+    emit:async()=>{},on:()=>()=>{},
+    status:()=>st
+  };
+}
+let ROOM=null,ROOMSTATE='connecting',PEERS=[];
+function oppPeer(){const on=SET&&SET.on;if(!on||!on.joined)return null;return PEERS.find(x=>!x.sameTab&&x.presence&&x.presence.rc===on.code&&x.presence.seat===1-on.seat)||null;}
+function pubLobby(){if(!ROOM||!SET||!SET.on.joined||G)return;const P=SET.players[0];
+  ROOM.presence({rc:SET.on.code,seat:SET.on.seat,nm:P.name.slice(0,12),hr:P.hero,dk:P.deck,g:null,sur:null}).catch(()=>{});}
+function joinRoom(){
+  const on=SET.on;if(!/^[a-z0-9_-]{3,20}$/.test(on.code)){toast('部屋コードは英数字3〜20文字にしてください');return;}
+  if(!validDeck(SET.players[0].deck)){toast('デッキを'+DECK+'枚にしてください');return;}
+  on.joined=true;pubLobby();
+  try{const b=JSON.parse(localStorage.getItem('rot3_g_'+on.code)||'null');if(b&&b.seat===on.seat&&b.st&&b.st.w==null){adopt(b.st);if(G&&ROOM)ROOM.presence({g:b.st,dk:null}).catch(()=>{});}}catch(e){}
+  if(G)render();else{renderSetup();onRoom();}
+}
+function startOnline(){
+  const o=oppPeer();if(!o)return;const op=o.presence;if(!validDeck(op.dk)||!HERO[op.hr])return;
+  const me=SET.players[0];
+  createGame([{name:me.name,hero:me.hero,deck:me.deck},{name:String(op.nm||'相手').slice(0,12),hero:op.hr,deck:op.dk}]);
+  Object.assign(G,{online:true,net:'room',me:0,gid:newCode()+newCode(),code:SET.on.code,handoff:false});startTurn();render();
+}
+function ser(){return {v:3,gid:G.gid,cu:G.current,tn:G.turnNo,ph:G.phase,w:G.winner,sq:G.seq,
+  p:G.players.map(P=>[P.name,P.deck,P.hand,P.mp,P.heroUid,0,P.exiled,P.rainbow?1:0]),
+  u:U().map(u=>[u.uid,u.owner,u.cardId,u.hero?1:0,u.r,u.c,u.pw,u.maxPw,u.temp,u.equips,u.actionsLeft,u.moved?1:0,u.frozen?1:0,u.sealed?1:0,u.evolvedTurn]),
+  l:G.log.slice(0,10).map(x=>String(x).slice(0,60))};}
+function syncOut(){
+  if(!G||G.net!=='room')return;const s=ser(),k=JSON.stringify(s);if(k===G.lastKey)return;
+  G.lastKey=k;G.rev++;s.rv=G.rev;
+  try{localStorage.setItem('rot3_g_'+G.code,JSON.stringify({seat:G.me,st:s}));}catch(e){}
+  if(ROOM)ROOM.presence({g:s,dk:null}).catch(()=>{});
+}
+const ids=(a,ok)=>Array.isArray(a)?a.filter(ok):[];
+function adopt(st,o){
+  o=o||{net:'room',seat:SET.on.seat,code:SET.on.code};
+  try{
+    if(!st||st.v!==3||!Array.isArray(st.p)||st.p.length!==2||!Array.isArray(st.u))return;
+    const same=G&&G.gid===st.gid;if(same&&(G.busy||G.pending||G.modal))return;
+    const g={board:Array.from({length:ROWS},()=>Array(COLS).fill(null)),units:{},seq:+st.sq||1,current:st.cu?1:0,turnNo:+st.tn||1,phase:['battle','start'].includes(st.ph)?st.ph:'main',
+      log:ids(st.l,x=>typeof x==='string').slice(0,10),fx:same?G.fx:[],sel:null,pending:null,modal:null,busy:false,selHand:null,
+      winner:st.w==null?null:(st.w==='draw'?'draw':(st.w?1:0)),winClosed:same?G.winClosed:false,handoff:false,online:true,net:o.net,me:o.seat,gid:String(st.gid),code:o.code,rev:+st.rv||0,
+      players:st.p.map(a=>({name:String(a[0]).slice(0,12),deck:ids(a[1],id=>CARD[id]),hand:ids(a[2],id=>CARD[id]),mp:Math.max(0,Math.min(999,+a[3]||0)),heroUid:String(a[4]),exiled:ids(a[6],id=>CARD[id]),rainbow:!!a[7]}))};
+    for(const a of st.u){const [uid,owner,cardId,hero,r,c,pw,mp,tp,eq,al,mv,fr,se,ev]=a;
+      if(!inB(r,c)||g.board[r][c]||!(hero?HERO[cardId]:CARD[cardId]))continue;
+      const u={uid:String(uid),owner:owner?1:0,cardId,hero:!!hero,r,c,pw:+pw||0,maxPw:+mp||1,temp:+tp||0,evolvedTurn:+ev||0,equips:ids(eq,id=>CARD[id]&&CARD[id].type!=='monster'&&CARD[id].type!=='spell'),actionsLeft:Math.max(0,Math.min(2,+al||0)),moved:!!mv,frozen:!!fr,sealed:!!se};
+      g.units[u.uid]=u;g.board[r][c]=u.uid;}
+    if(!g.units[g.players[0].heroUid]||!g.units[g.players[1].heroUid])return;
+    G=g;G.lastKey=JSON.stringify(ser());
+    try{localStorage.setItem(G.net==='code'?'rot3_cg':'rot3_g_'+G.code,JSON.stringify({seat:G.me,st}));}catch(e){}
+    return true;
+  }catch(e){}
+}
+function onRoom(){
+  if(!SET||!SET.on.joined){if(!G)renderLobby();return;}
+  const o=oppPeer(),st=o&&o.presence.g;
+  if(G&&G.net==='room'&&o&&o.presence.sur===G.gid&&G.winner==null&&myTurn()){const op=1-G.me;G.pending=null;G.modal=null;G.sel=null;G.busy=false;G.winner=G.me;log(`${pn(op)} がサレンダーした`);log(`${pn(G.me)} の勝利！`);}
+  if(st&&typeof st==='object'&&st.gid!==SET.ignoreGid&&(!G||G.net!=='room'||G.gid!==st.gid||(+st.rv||0)>G.rev)){
+    const before=G;adopt(st);
+    if(G&&G!==before&&ROOM)ROOM.presence({g:st,dk:null}).catch(()=>{});
+  }
+  if(G)render();else renderLobby();
+}
+(async()=>{
+  for(let i=0;i<80&&typeof Peer==='undefined';i++)await new Promise(r=>setTimeout(r,100));
+  ROOM=typeof Peer!=='undefined'?makePeerRoom():null;
+  ROOMSTATE=ROOM?'ok':'none';
+  if(ROOM)ROOM.onPeers(ch=>{PEERS=ch.peers;onRoom();});
+  if(!G)renderSetup();
+})();
+window.__dbg=()=>({G,CARDS});
+render();
+}
+</script>
+</body>
+</html>
