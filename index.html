@@ -168,7 +168,7 @@ SV(24,'F','双剣の剣士',3,4,['2回行動'],''),
 SV(25,'F','火吹きドレイク',4,5,[],'召喚時・進化時：相手の従者1体に2ダメージ。',{onSummon:async u=>{const t=await pickUnit('2ダメージを与える相手の従者',isEnemyMon(u.owner));if(t)dealDamage(t,2);},onEvolve:async u=>{const t=await pickUnit('2ダメージを与える相手の従者',isEnemyMon(u.owner));if(t)dealDamage(t,2);}}),
 SV(26,'F','紅蓮の騎士',6,7,['疾走','先制'],''),
 SV(27,'F','炎帝ドラゴン',9,11,['疾走'],'進化時：相手の従者全てに2ダメージ。',{onEvolve:async u=>U().filter(isEnemyMon(u.owner)).forEach(t=>dealDamage(t,2))}),
-SP(28,'F','ファイアボール',2,'ユニット1体（術者も可）に4ダメージ。',{tgt:()=>()=>true,prompt:'2ダメージを与えるユニット',cast:async(p,t)=>dealDamage(t,2)}),
+SP(28,'F','ファイアボール',2,'ユニット1体（術者も可）に2ダメージ。',{tgt:()=>()=>true,prompt:'2ダメージを与えるユニット',cast:async(p,t)=>dealDamage(t,2)}),
 SP(29,'F','烈火の号令',2,'自分のユニット全ての力+1（このターンのみ）。進化した従者は+2。',{cast:async p=>U().filter(isMine(p)).forEach(t=>buffTemp(t,t.evolvedTurn===G.turnNo?2:1))}),
 WP(30,'F','大剣',3,'力+3',{pw:3}),
 /* 水：スピード・すり抜け・相手操作・山札操作 */
