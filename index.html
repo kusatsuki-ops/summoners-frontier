@@ -99,6 +99,7 @@ button.evo{background:#7a4fa0}button.sm{min-height:30px;padding:2px 10px;font-si
 .er{display:flex;gap:8px;align-items:center;background:#1a2030;border-radius:8px;padding:6px 8px;font-size:12px;border-left:4px solid var(--tc)}
 .er .i{flex:1}.er b{font-size:13px}.er button{min-height:32px;padding:2px 10px}
 .er .q{width:22px;text-align:center;font-weight:800;font-size:15px}
+.dc{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:#1a2030;border-radius:10px;padding:8px 10px;margin:0 0 10px}.dc label{display:flex;flex-direction:column;font-size:12px;color:var(--dim);flex:1 1 200px}.dc input{font:14px monospace;padding:8px;border-radius:8px;border:1px solid #556;background:#141925;color:var(--ink);margin-top:2px}
 </style>
 <div id="app" class="wrap"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s)"></script>
@@ -598,6 +599,16 @@ function randomDeck(){
 }
 function loadDeck(i){try{const d=JSON.parse(localStorage.getItem('rot4_deck_'+i)||'null');if(Array.isArray(d)&&validDeck(d))return d;}catch(e){}return randomDeck();}
 function saveDeck(i,d){try{localStorage.setItem('rot4_deck_'+i,JSON.stringify(d));}catch(e){}}
+/* デッキコード：SF1- のあとにカード番号を2桁の36進数で並べる */
+const deckToCode=d=>'SF1-'+[...d].sort((a,b)=>a-b).map(id=>id.toString(36).padStart(2,'0')).join('').toUpperCase();
+function codeToDeck(t){const m=String(t||'').replace(/\s+/g,'').toUpperCase().match(/SF1-([0-9A-Z]+)/);if(!m||m[1].length%2)return null;const ids=[];for(let i=0;i<m[1].length;i+=2)ids.push(parseInt(m[1].slice(i,i+2),36));return ids;}
+function loadDeckCode(t){
+  const ids=codeToDeck(t);if(!ids||!ids.length){toast('デッキコードを読み込めませんでした（SF1- で始まるコードを貼ってください）');return false;}
+  const out=[],cnt={};let bad=0,ban=0,over=0;
+  for(const id of ids){const c=CARD[id];if(!c||c.token){bad++;continue;}if(c.banned){ban++;continue;}if((cnt[id]||0)>=3||out.length>=DECK){over++;continue;}cnt[id]=(cnt[id]||0)+1;out.push(id);}
+  SET.work=out;const notes=[];if(ban)notes.push(`禁止カード${ban}枚`);if(bad)notes.push(`不明なカード${bad}枚`);if(over)notes.push(`上限を超えた${over}枚`);
+  toast(`デッキコードを読み込みました（${out.length}/${DECK}枚）`+(notes.length?`。${notes.join('・')}は入れませんでした`:''));return true;
+}
 function validDeck(d){if(!Array.isArray(d)||d.length!==DECK)return false;const c={};for(const id of d){if(!CARD[id]||CARD[id].token||CARD[id].banned)return false;c[id]=(c[id]||0)+1;if(c[id]>3)return false;}return true;}
 const newCode=()=>Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)]).join('');
 function initSetup(){SET={mode:'online',players:[{name:'プレイヤー1',hero:'H1',deck:loadDeck(0)},{name:'プレイヤー2',hero:'H2',deck:loadDeck(1)}],edit:null,filter:'all',on:{code:newCode(),seat:0,joined:false},ignoreGid:null};
@@ -682,6 +693,8 @@ function renderSetupOverlay(){
   o.innerHTML=`<div class="ov"><div class="box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0;font-size:20px">デッキ編集：${esc(SET.players[SET.edit].name)}　<span style="color:${d.length===DECK?'var(--good)':'var(--gold)'}">${d.length}/${DECK}</span></h2>
   <div style="display:flex;gap:6px;flex-wrap:wrap">${[['all','すべて'],...Object.entries(CIV).map(([k,v])=>[k,v[0]])].map(([k,v])=>`<button data-f="${k}" ${f===k?'class="pri"':''}>${v}</button>`).join('')}</div></div>
   <p style="color:var(--dim);font-size:12px;margin:6px 0">${deckSummary(d)}</p>
+  <div class="dc"><label>デッキコード<input id="deckcode" readonly value="${esc(d.length?deckToCode(d):'')}" aria-label="今のデッキのコード"></label><button id="dcopy" ${d.length?'':'disabled'}>コピー</button>
+  <label>コードから作る<input id="deckin" placeholder="SF1-… を貼り付け" aria-label="読み込むデッキコード"></label><button class="pri" id="dload">読み込む</button></div>
   <div class="ed">${list.map(c=>`<div class="er" style="--tc:${CIV[c.civ][1]}"><div class="i"><b>${c.cost}　${esc(c.name)}</b> <span style="color:var(--dim)">${CIV[c.civ][0]}・${TYPES[c.type][0]}</span><br>${c.type==='monster'?`力${c.pw} ${c.kw.join('・')}`:esc(c.text)}${c.type==='monster'&&c.text?'<br>'+esc(c.text):''}</div>${c.banned?'<span style="color:#ff7b6b;font-weight:800">禁止</span>':`<button data-dm="${c.id}">−</button><span class="q">${cnt[c.id]||0}</span><button data-dp="${c.id}">＋</button>`}</div>`).join('')}</div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="eclr">全部外す</button><button id="efill">残りをおまかせで埋める</button><button id="ecx">キャンセル</button><button class="pri" id="eok" ${d.length===DECK?'':'disabled'}>決定</button></div></div></div>`;
 }
@@ -696,7 +709,9 @@ function setupClick(e){
   if(ds.dp){const id=+ds.dp;if(SET.work.length>=DECK)toast(DECK+'枚までです');else if(SET.work.filter(x=>x===id).length>=3)toast('同じカードは3枚まで');else SET.work.push(id);renderSetupOverlay();return;}
   if(ds.dm){const id=+ds.dm,k=SET.work.indexOf(id);if(k>=0)SET.work.splice(k,1);renderSetupOverlay();return;}
   const id=t.id;
-  if(id==='eclr'){SET.work=[];renderSetupOverlay();}
+  if(id==='dcopy'){const el=document.getElementById('deckcode');copyText(el.value);el.select();}
+  else if(id==='dload'){if(loadDeckCode(document.getElementById('deckin').value))renderSetupOverlay();}
+  else if(id==='eclr'){SET.work=[];renderSetupOverlay();}
   else if(id==='efill'){let g=0;while(SET.work.length<DECK&&g++<5000){const c=CARDS[rnd(CARDS.length)];if(c.banned)continue;if(SET.work.filter(x=>x===c.id).length<3)SET.work.push(c.id);}renderSetupOverlay();}
   else if(id==='ecx'){SET.edit=null;renderSetupOverlay();}
   else if(id==='eok'){const d=SET.work.sort((a,b)=>a-b);SET.players[SET.edit].deck=d;saveDeck(SET.edit,d);SET.edit=null;pubLobby();renderSetup();}
