@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="サモナーズ・フロンティアのデッキビルダー：カードを見ながらデッキを組み、デッキコードで共有できます">
+<title>デッキビルダー | サモナーズ・フロンティア</title>
+<meta name="claude:search" content="自作カードゲーム「サモナーズ・フロンティア」のデッキビルダー。カード一覧から絞り込んでクリックでデッキに入れ、選んだカードを大きく見ながら24枚のデッキを組む。コストカーブなどの統計、複数デッキの保存、デッキコードでの共有ができる。紺色の卓に羊皮紙色のカードが並ぶ、TCGのデッキ構築画面に近い見た目。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* サモナーズ・フロンティア デッキビルダー
+   カードの中身は index.html の定義をそのまま読み込む（二重管理しない）。
+   デッキはブラウザの localStorage（sfdb_decks_v1）に保存する。 */
+:root{color-scheme:dark;--bg:#1d2433;--panel:#273044;--panel2:#202838;--ink:#eef1f6;--dim:#9aa6bd;--line:#3a4560;--paper:#efe6d2;--gold:#e8b84a;--good:#59c08a;--warn:#e8a14a;--bad:#e2645a;--bar:#6f9bd8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 "M PLUS 1p",system-ui,sans-serif}
+h1,h2,.disp{font-family:"Dela Gothic One",sans-serif;font-weight:400;letter-spacing:.02em}
+h2{font-size:16px;margin:0}
+a{color:#8fc3ff}
+button,select,input,textarea{font:inherit;color:var(--ink)}
+button{cursor:pointer;border:0;border-radius:8px;min-height:34px;padding:4px 12px;background:#3a4560;font-weight:700}
+button:hover{filter:brightness(1.15)}button:disabled{opacity:.4;cursor:not-allowed;filter:none}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.pc:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button.pri{background:var(--gold);color:#2a2010}button.ghost{background:transparent;border:1px solid var(--line)}button.sm{min-height:28px;padding:2px 9px;font-size:13px}
+button.ic{min-height:28px;min-width:28px;padding:0;font-size:16px;line-height:1}
+button.danger{background:#6a2d2a}
+select,input,textarea{background:#141925;border:1px solid #4a5570;border-radius:8px;padding:5px 8px}
+textarea{width:100%;resize:vertical}
+.muted{color:var(--dim);font-size:12.5px}
+
+/* レイアウト */
+.app{display:grid;grid-template-rows:auto auto 1fr;height:100vh}
+header{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)}
+header h1{font-size:19px;margin:0}header .sp{flex:1}
+.mtabs{display:none}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 300px 380px;gap:10px;padding:10px;min-height:0}
+.col{background:var(--panel);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.col>.hd{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.col>.bd{padding:8px 10px 12px;overflow:auto;flex:1;min-height:0}
+
+/* 絞り込み */
+.frow{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.chip{font-size:12.5px;min-height:28px;padding:1px 9px;border-radius:99px;background:#2e3647;color:var(--dim);border:1px solid transparent;font-weight:700}
+.chip[aria-pressed=true]{background:#3d4a68;color:var(--ink);border-color:var(--c,var(--gold))}
+.chip .dot,.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:4px;vertical-align:0}
+.costchip{min-width:30px;padding:1px 6px}
+#q{flex:1 1 160px}
+
+/* プールのカード */
+.poolgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:7px}
+.pc{position:relative;background:var(--paper);color:#2a241a;border-radius:8px;padding:6px 8px 7px;border-top:6px solid var(--c);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:3px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-height:96px;transition:transform .08s}
+.pc:hover{transform:translateY(-1px);box-shadow:0 3px 8px #0006}
+.pc.sel{box-shadow:0 0 0 3px var(--gold)}
+.pc.full{opacity:.55}.pc.ban{opacity:.45;filter:grayscale(.8);cursor:not-allowed}
+.pc .top{display:flex;gap:6px;align-items:flex-start}
+.cost{flex:none;width:26px;height:26px;border-radius:50%;background:#1f3a66;color:#fff;display:grid;place-items:center;font-weight:800;font-size:13.5px;box-shadow:0 0 0 2px #fff8 inset}
+.pc .nm{font-weight:800;font-size:13.5px;line-height:1.25}
+.pc .meta{font-size:11px;color:#6b5f4a}
+.pw{margin-left:auto;flex:none;font-weight:800;font-size:13.5px;background:#7a2f25;color:#fff;border-radius:6px;padding:0 6px}
+.kws{display:flex;flex-wrap:wrap;gap:3px}.kw{font-size:11px;background:#ddd0b0;border-radius:4px;padding:0 4px}
+.pc .tx{font-size:11.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#3d3426}
+.pc .n{position:absolute;right:6px;bottom:6px;background:var(--gold);color:#2a2010;font-weight:800;font-size:12.5px;border-radius:99px;padding:0 7px;box-shadow:0 1px 3px #0008}
+.pc .n.max{background:var(--good);color:#0f2a1a}
+.flag{font-size:10.5px;border-radius:4px;padding:0 5px;background:#2a241a;color:#efe6d2;align-self:flex-start}
+.flag.ban{background:#8a2a22}.flag.evo{background:#5a3d8a}
+
+/* 選択中カード */
+.big{background:var(--paper);color:#2a241a;border-radius:12px;padding:12px 14px 14px;border-top:9px solid var(--c);display:flex;flex-direction:column;gap:6px}
+.big .top{display:flex;gap:10px;align-items:flex-start}
+.big .cost{width:38px;height:38px;font-size:19px}
+.big .nm{font-family:"Dela Gothic One";font-size:19px;line-height:1.3}
+.big .meta{font-size:12.5px;color:#6b5f4a}
+.big .pw{font-size:19px;padding:0 9px}
+.big .kw{font-size:12.5px}
+.big .tx{font-size:14px;line-height:1.6;white-space:pre-wrap}
+.big .kwx{font-size:12px;line-height:1.5;color:#4a4032;border-top:1px dashed #b9a985;padding-top:6px}
+.big .kwx b{color:#2a241a}
+.big .flags{display:flex;gap:4px;flex-wrap:wrap}
+.inDeck{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;background:var(--panel2);border-radius:10px;padding:8px 10px}
+.inDeck b{font-size:20px;font-family:"Dela Gothic One"}
+.inDeck .bt{display:flex;gap:6px}.inDeck .bt button{min-width:56px}
+.howto{font-size:12.5px;color:var(--dim);margin-top:12px;line-height:1.7}
+.howto kbd{background:#141925;border:1px solid #4a5570;border-radius:4px;padding:0 4px;font-size:11.5px}
+
+/* デッキ */
+.dname{display:flex;gap:6px;align-items:center}.dname input{flex:1;font-weight:700}
+.cnt{display:flex;align-items:baseline;gap:8px}
+.cnt b{font-family:"Dela Gothic One";font-size:26px;line-height:1}
+.cnt.ok b{color:var(--good)}.cnt.over b{color:var(--bad)}
+.prog{height:6px;border-radius:99px;background:#323b50;overflow:hidden}.prog i{display:block;height:100%;background:var(--gold)}
+.cnt.ok+.prog i{background:var(--good)}.cnt.over+.prog i{background:var(--bad)}
+.hero{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.hero .t{font-size:12px;color:var(--dim);flex:1 1 100%}
+.tools{display:flex;gap:4px;flex-wrap:wrap}
+.probs{list-style:none;margin:0;padding:0}.probs li{font-size:12.5px;padding:3px 8px;border-radius:6px;background:#3a2f17;color:#ffd98a;margin:3px 0}.probs li.e{background:#3a1d1d;color:#ffb4a8}
+.grp{font-size:11.5px;color:var(--dim);margin:8px 0 2px;display:flex;justify-content:space-between}
+.dl{list-style:none;margin:0;padding:0}
+.dl li{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;cursor:pointer}
+.dl li:hover,.dl li.sel{background:#323c55}
+.dl .cost{width:22px;height:22px;font-size:12px}
+.dl .nm{flex:1;font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl .ty{font-size:11px;color:var(--dim)}
+.dl .x{font-weight:800;width:24px;text-align:center}
+.dl .bad{color:var(--bad)}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}
+.dc{position:relative;background:var(--paper);color:#2a241a;border-radius:7px;border-top:5px solid var(--c);padding:4px 6px;font-size:11.5px;cursor:pointer;min-height:58px}
+.dc.sel{box-shadow:0 0 0 2px var(--gold)}
+.dc .cost{width:20px;height:20px;font-size:11px;float:left;margin-right:4px}
+.dc b{font-size:12px;line-height:1.25}
+.dc .n{position:absolute;right:4px;bottom:2px;font-weight:800;font-size:12px}
+.empty{color:var(--dim);font-size:13px;text-align:center;padding:24px 8px;line-height:1.8}
+
+/* 統計 */
+.stats{border-top:1px solid var(--line);padding:8px 12px 10px;background:var(--panel2)}
+.stats .row{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);margin-top:6px}
+.stats .row b{color:var(--ink);font-size:14px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:74px;border-bottom:1px solid #5a6478;margin-top:6px}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:default}
+.bars .b i{display:block;width:72%;max-width:26px;background:var(--bar);border-radius:3px 3px 0 0}
+.bars .b.z i{background:transparent}
+.bars .b:hover i{background:#9cc0f0}
+.bars .b em{font-style:normal;font-size:11px;color:var(--ink);line-height:1.3}
+.bars .b.z em{color:#5a6478}
+.bx{display:flex;gap:3px}.bx span{flex:1;text-align:center;font-size:10.5px;color:var(--dim)}
+.tip{position:fixed;z-index:60;background:#111827;border:1px solid #4a5570;border-radius:8px;padding:6px 9px;font-size:12.5px;max-width:260px;pointer-events:none}
+
+/* ダイアログ */
+dialog{border:0;border-radius:14px;background:var(--panel);color:var(--ink);padding:16px;width:min(560px,94vw);max-height:88vh}
+dialog::backdrop{background:#000a}
+.dlist{list-style:none;padding:0;margin:8px 0;max-height:52vh;overflow:auto}
+.dlist li{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;background:var(--panel2);margin:5px 0}
+.dlist li.cur{box-shadow:inset 3px 0 0 var(--gold)}
+.dlist .nm{flex:1}.dlist .nm b{display:block}
+.code{font-family:ui-monospace,monospace;font-size:12.5px;word-break:break-all;background:#141925;border:1px solid #4a5570;border-radius:8px;padding:7px 9px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111827;border:1px solid var(--gold);padding:8px 16px;border-radius:10px;z-index:99;max-width:92vw}
+.banner{margin:8px 10px 0;background:#3a1d1d;border:1px solid #7a3030;border-radius:10px;padding:10px 12px}
+
+/* スマホ */
+@media (max-width:1000px){
+  .cols{grid-template-columns:minmax(0,1fr) 340px}
+  .col.prev{display:none}
+  .sheet{display:block!important}
+}
+@media (max-width:720px){
+  .app{height:auto;min-height:100vh}
+  .mtabs{display:flex;gap:4px;padding:6px 10px 0}
+  .mtabs button{flex:1;border-radius:8px 8px 0 0;background:transparent;color:var(--dim)}
+  .mtabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--gold)}
+  .cols{grid-template-columns:1fr;padding:0 6px 150px}
+  .col{border-radius:0 0 12px 12px}
+  .col>.bd{overflow:visible}
+  .cols[data-m=pool] .col.deck,.cols[data-m=deck] .col.pool{display:none}
+  .poolgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+}
+.sheet{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--panel);border-top:2px solid var(--gold);padding:8px 10px;box-shadow:0 -4px 14px #0008}
+.sheet .in{display:flex;gap:10px;align-items:center;max-width:900px;margin:0 auto}
+.sheet .mini{flex:1;display:flex;gap:8px;align-items:center;cursor:pointer}
+.sheet .mini .nm{font-weight:800}
+.sheet .mini .s{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .bt{display:flex;gap:6px;align-items:center}.sheet .bt b{min-width:34px;text-align:center}
+@media (min-width:1001px){.sheet{display:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>デッキビルダー</h1>
+    <span class="muted">サモナーズ・フロンティア ／ <a id="gameLink" href="./">ゲームを開く</a></span>
+    <span class="sp"></span>
+    <button class="ghost sm" id="btnDecks">保存したデッキ</button>
+    <button class="ghost sm" id="btnNew">新しいデッキ</button>
+    <button class="ghost sm" id="btnCodeIn">コードから読み込む</button>
+    <button class="pri sm" id="btnShare">コード・共有</button>
+  </header>
+  <div class="mtabs" role="tablist" id="mtabs">
+    <button role="tab" data-m="pool" aria-selected="true">カードを選ぶ</button>
+    <button role="tab" data-m="deck" aria-selected="false">デッキ <span id="mCount"></span></button>
+  </div>
+  <div class="cols" id="cols" data-m="pool">
+    <section class="col pool" aria-label="カードプール">
+      <div class="hd">
+        <div class="frow"><input id="q" type="search" placeholder="名前・効果文・能力で検索" aria-label="カードを検索">
+          <select id="fsort" aria-label="並び順"><option value="cost">コスト順</option><option value="civ">文明順</option><option value="id">番号順</option><option value="pw">力の高い順</option></select>
+          <select id="fkw" aria-label="能力で絞り込む"></select></div>
+        <div class="frow" id="fciv"></div>
+        <div class="frow" id="ftype"></div>
+        <div class="frow" id="fcost"></div>
+        <div class="frow muted"><span id="poolCount"></span><span style="flex:1"></span>
+          <label><input type="checkbox" id="fin"> デッキに入っているカードだけ</label>
+          <button class="ghost sm" id="freset">絞り込みを解除</button></div>
+      </div>
+      <div class="bd"><div class="poolgrid" id="pool"></div></div>
+    </section>
+    <section class="col prev" aria-label="選んでいるカード">
+      <div class="hd"><h2>選んでいるカード</h2></div>
+      <div class="bd" id="prev"></div>
+    </section>
+    <section class="col deck" aria-label="デッキ">
+      <div class="hd">
+        <div class="dname"><input id="dName" aria-label="デッキの名前" maxlength="40"><span id="saved" class="muted"></span></div>
+        <div class="hero"><label class="muted" for="hero">術者</label><select id="hero"></select><span class="t" id="heroText"></span></div>
+        <div class="cnt" id="cnt"></div><div class="prog"><i id="prog"></i></div>
+        <ul class="probs" id="probs"></ul>
+        <div class="tools">
+          <button class="ghost sm" id="vList" aria-pressed="true">リスト</button><button class="ghost sm" id="vGrid" aria-pressed="false">カード表示</button>
+          <span style="flex:1"></span>
+          <button class="ghost sm ic" id="undo" title="元に戻す（Ctrl+Z）" aria-label="元に戻す">↶</button><button class="ghost sm ic" id="redo" title="やり直す（Ctrl+Y）" aria-label="やり直す">↷</button>
+          <button class="ghost sm" id="clear">全部外す</button>
+        </div>
+      </div>
+      <div class="bd" id="deck"></div>
+      <div class="stats" id="stats"></div>
+      <div style="padding:0 12px 10px;background:var(--panel2)"><details><summary class="muted" style="cursor:pointer">デッキのメモ</summary><textarea id="memo" rows="3" placeholder="狙い、試したいことなど" style="margin-top:4px"></textarea></details></div>
+    </section>
+  </div>
+</div>
+<div class="sheet" id="sheet" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+
+<script>
+'use strict';
+/* =============== 基本 =============== */
+const GAME_URL='https://kusatsuki-ops.github.io/summoners-frontier/';
+const LS='sfdb_decks_v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT;function toast(m){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');document.body.appendChild(t);}t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),2400);}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy');}catch(x){}a.remove();return ok;}}
+
+/* =============== カードデータ（index.html から読む） =============== */
+const DB={cards:[],byId:{},KW:{},CIV:{},TYPES:{},HERO:{},DECK:24,MAX:3};
+function makeScope(extra){const dummy=function(){return dummy;};return new Proxy({},{has:(t,k)=>typeof k==='string',get:(t,k)=>{if(k===Symbol.unscopables)return undefined;if(extra&&k in extra)return extra[k];return dummy;}});}
+function evalIn(code,scope){return new Function('S','with(S){return ('+code+'\n)}')(scope);}
+function parseGame(src){
+  const mk={SV:(id,civ,name,cost,pw,kw,text,ex={})=>({id,civ,name,type:'monster',cost,pw,kw,text,...ex}),SP:(id,civ,name,cost,text,ex={})=>({id,civ,name,type:'spell',cost,kw:[],text,...ex}),WP:(id,civ,name,cost,text,ex={})=>({id,civ,name,type:'weapon',cost,text,...ex}),RD:(id,civ,name,cost,text,ex={})=>({id,civ,name,type:'ride',cost,text,...ex})};
+  const sc=makeScope(mk);
+  const a=src.indexOf('const CARDS=[');if(a<0)throw new Error('カード定義（const CARDS=[）が見つかりません');
+  const b=src.indexOf('\n];',a);if(b<0)throw new Error('カード定義の終わりが見つかりません');
+  const one=re=>{const m=src.match(re);return m?evalIn(m[1],sc):null;};
+  const d=src.match(/[,\s]DECK=(\d+)/);
+  return {
+    cards:evalIn('['+src.slice(a+13,b)+'\n]',sc).filter(Boolean).map(c=>({id:c.id,civ:c.civ,name:c.name,type:c.type,cost:c.cost,pw:c.pw??null,kw:Array.isArray(c.kw)?[...c.kw]:[],text:c.text||'',banned:!!c.banned,evoOnly:!!c.evoOnly,selfExile:!!c.selfExile,mov:c.mov||0})),
+    KW:one(/^const KW=(\{.*\});\s*$/m)||{},CIV:one(/^const CIV=(\{.*\});\s*$/m)||{},TYPES:one(/^const TYPES=(\{.*\});\s*$/m)||{},HERO:one(/^const HERO=(\{.*\});\s*$/m)||{},DECK:d?+d[1]:24};
+}
+const civName=k=>(DB.CIV[k]||[k])[0], civCol=k=>(DB.CIV[k]||[,'#888'])[1], typeName=k=>(DB.TYPES[k]||[k])[0];
+
+/* =============== デッキコード（ゲームと同じ形式） =============== */
+const deckToCode=d=>'SF1-'+[...d].sort((a,b)=>a-b).map(id=>id.toString(36).padStart(2,'0')).join('').toUpperCase();
+function codeToDeck(t){const m=String(t||'').replace(/\s+/g,'').toUpperCase().match(/SF1-([0-9A-Z]+)/);if(!m||m[1].length%2)return null;const ids=[];for(let i=0;i<m[1].length;i+=2)ids.push(parseInt(m[1].slice(i,i+2),36));return ids;}
+/* 読み込み時：知らない番号・禁止・4枚目以降・25枚目以降を外す（ゲームと同じ） */
+function sanitize(ids){const out=[],cnt={};let bad=0,ban=0,over=0;for(const id of ids){const c=DB.byId[id];if(!c){bad++;continue;}if(c.banned){ban++;continue;}if((cnt[id]||0)>=DB.MAX||out.length>=DB.DECK){over++;continue;}cnt[id]=(cnt[id]||0)+1;out.push(id);}const notes=[];if(ban)notes.push(`禁止カード${ban}枚`);if(bad)notes.push(`知らないカード${bad}枚`);if(over)notes.push(`上限を超えた${over}枚`);return {ids:out,notes};}
+
+/* =============== 保存 =============== */
+let STORE={decks:[],current:null};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function newDeck(name,cards=[],hero='H1'){return {id:uid(),name:name||nextName(),hero,cards:[...cards],memo:'',updated:Date.now()};}
+function nextName(){let n=STORE.decks.length+1;while(STORE.decks.some(d=>d.name==='デッキ'+n))n++;return 'デッキ'+n;}
+function load(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j&&Array.isArray(j.decks))STORE=j;}catch(e){}}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(LS,JSON.stringify(STORE));$('#saved').textContent='保存しました';setTimeout(()=>$('#saved').textContent='',1200);}catch(e){$('#saved').textContent='保存できませんでした';}},250);}
+const cur=()=>STORE.decks.find(d=>d.id===STORE.current);
+
+/* =============== 状態 =============== */
+const F={q:'',civ:new Set(),type:new Set(),cost:new Set(),kw:'',sort:'cost',inDeck:false};
+let SEL=null, VIEW='list', UNDO=[], REDO=[];
+const count=id=>cur().cards.filter(x=>x===id).length;
+
+function setCards(next,label){const d=cur();UNDO.push(d.cards.slice());if(UNDO.length>200)UNDO.shift();REDO=[];d.cards=next;d.updated=Date.now();save();renderAll();}
+function addCard(id){const c=DB.byId[id];if(!c)return;SEL=id;
+  if(c.banned){toast(`「${c.name}」は禁止カードなので入れられません`);renderAll();return;}
+  if(count(id)>=DB.MAX){toast(`「${c.name}」は${DB.MAX}枚まで入れられます`);renderAll();return;}
+  if(cur().cards.length>=DB.DECK)toast(`${DB.DECK}枚を超えています。どれかを抜いてください`);
+  setCards([...cur().cards,id]);}
+function removeCard(id){SEL=id;const a=cur().cards.slice();const i=a.lastIndexOf(id);if(i<0){renderAll();return;}a.splice(i,1);setCards(a);}
+function undo(){if(!UNDO.length)return;REDO.push(cur().cards.slice());cur().cards=UNDO.pop();save();renderAll();}
+function redo(){if(!REDO.length)return;UNDO.push(cur().cards.slice());cur().cards=REDO.pop();save();renderAll();}
+function switchDeck(id){STORE.current=id;UNDO=[];REDO=[];SEL=null;save();renderAll();}
+
+/* =============== 描画：カードプール =============== */
+function filtered(){
+  const q=F.q.trim().toLowerCase();const civOrder=Object.keys(DB.CIV);
+  let L=DB.cards.filter(c=>{
+    if(F.civ.size&&!F.civ.has(c.civ))return false;
+    if(F.type.size&&!F.type.has(c.type))return false;
+    if(F.cost.size){const k=c.cost>=10?'10+':String(Math.min(c.cost,9));if(!F.cost.has(k))return false;}
+    if(F.kw&&!c.kw.includes(F.kw))return false;
+    if(F.inDeck&&!count(c.id))return false;
+    if(q&&!(c.name+' '+c.text+' '+c.kw.join(' ')).toLowerCase().includes(q))return false;
+    return true;});
+  const S={cost:(a,b)=>a.cost-b.cost||civOrder.indexOf(a.civ)-civOrder.indexOf(b.civ)||a.id-b.id,civ:(a,b)=>civOrder.indexOf(a.civ)-civOrder.indexOf(b.civ)||a.cost-b.cost||a.id-b.id,id:(a,b)=>a.id-b.id,pw:(a,b)=>(b.pw??-1)-(a.pw??-1)||a.cost-b.cost};
+  return L.sort(S[F.sort]).sort((a,b)=>a.banned-b.banned);
+}
+function poolCard(c){
+  const n=count(c.id);const eq=(c.type==='weapon'||c.type==='ride')&&c.pw?` ／ 力+${c.pw}`:'';
+  return `<div class="pc${c.banned?' ban':''}${n>=DB.MAX?' full':''}${SEL===c.id?' sel':''}" style="--c:${civCol(c.civ)}" data-id="${c.id}" tabindex="0" role="button" aria-label="${esc(c.name)}、コスト${c.cost}${n?`、デッキに${n}枚`:''}。クリックで追加">
+   ${n?`<span class="n${n>=DB.MAX?' max':''}">×${n}</span>`:''}
+   <div class="top"><span class="cost">${c.cost}</span><div><div class="nm">${esc(c.name)}</div><div class="meta">${esc(civName(c.civ))}・${esc(typeName(c.type))}${eq}</div></div>${c.type==='monster'?`<span class="pw">${c.pw}</span>`:''}</div>
+   ${c.kw.length?`<div class="kws">${c.kw.map(k=>`<span class="kw">${esc(k)}</span>`).join('')}</div>`:''}
+   ${c.text?`<div class="tx">${esc(c.text.replace(/^【禁止カード】/,''))}</div>`:''}
+   ${c.banned?'<span class="flag ban">禁止</span>':c.evoOnly?'<span class="flag evo">進化専用</span>':''}
+  </div>`;
+}
+function renderPool(){const L=filtered();$('#pool').innerHTML=L.map(poolCard).join('')||'<p class="empty">条件に合うカードがありません</p>';$('#poolCount').textContent=`${L.length}種を表示中`;}
+function renderFilters(){
+  $('#fciv').innerHTML=Object.entries(DB.CIV).map(([k,[n,c]])=>`<button class="chip" style="--c:${c}" data-fciv="${k}" aria-pressed="${F.civ.has(k)}"><span class="dot"></span>${esc(n)}</button>`).join('');
+  $('#ftype').innerHTML=Object.entries(DB.TYPES).map(([k,[n]])=>`<button class="chip" data-ftype="${k}" aria-pressed="${F.type.has(k)}">${esc(n)}</button>`).join('');
+  $('#fcost').innerHTML='<span class="muted">コスト</span>'+['0','1','2','3','4','5','6','7','8','9','10+'].map(k=>`<button class="chip costchip" data-fcost="${k}" aria-pressed="${F.cost.has(k)}">${k}</button>`).join('');
+}
+
+/* =============== 描画：選んでいるカード =============== */
+function bigCard(c){
+  const eq=[];if((c.type==='weapon'||c.type==='ride')){if(c.pw)eq.push('力+'+c.pw);if(c.mov)eq.push('移動+'+c.mov);}
+  const fl=[];if(c.banned)fl.push('<span class="flag ban">禁止カード</span>');if(c.evoOnly)fl.push('<span class="flag evo">合成進化でのみ出せる</span>');if(c.selfExile)fl.push('<span class="flag">除外効果</span>');
+  return `<div class="big" style="--c:${civCol(c.civ)}">
+   <div class="top"><span class="cost">${c.cost}</span><div><div class="nm">${esc(c.name)}</div><div class="meta">${esc(civName(c.civ))}・${esc(typeName(c.type))}${eq.length?' ／ 装備すると '+eq.join('・'):''}</div></div>${c.type==='monster'?`<span class="pw" title="力">${c.pw}</span>`:''}</div>
+   ${c.kw.length?`<div class="kws">${c.kw.map(k=>`<span class="kw">${esc(k)}</span>`).join('')}</div>`:''}
+   ${c.text?`<div class="tx">${esc(c.text)}</div>`:''}
+   ${fl.length?`<div class="flags">${fl.join('')}</div>`:''}
+   ${c.kw.filter(k=>DB.KW[k]).length?`<div class="kwx">${c.kw.filter(k=>DB.KW[k]).map(k=>`<div><b>${esc(k)}</b>：${esc(DB.KW[k])}</div>`).join('')}</div>`:''}
+  </div>`;
+}
+function renderPrev(){
+  const id=HOVER??SEL;const c=DB.byId[id];
+  if(!c){$('#prev').innerHTML=`<p class="empty">カードにカーソルを合わせると、ここに大きく表示されます。</p><div class="howto"><b>操作</b><br>クリック：デッキに1枚入れる<br>右クリック：デッキから1枚抜く<br>スマホ：タップで入れる・長押しで抜く<br><kbd>Ctrl</kbd>+<kbd>Z</kbd>：元に戻す</div>`;return;}
+  const n=count(c.id);
+  $('#prev').innerHTML=bigCard(c)+`<div class="inDeck"><span>デッキに <b>${n}</b> / ${DB.MAX}枚</span><span class="bt"><button data-rm="${c.id}" ${n?'':'disabled'} aria-label="1枚抜く">−1</button><button class="pri" data-add="${c.id}" ${c.banned||n>=DB.MAX?'disabled':''} aria-label="1枚入れる">＋1</button></span></div>`;
+}
+function renderSheet(){
+  const c=DB.byId[SEL];const s=$('#sheet');
+  if(!c){s.innerHTML=`<div class="in muted">カードをタップすると1枚入れられます。長押しで1枚抜きます。</div>`;return;}
+  const n=count(c.id);
+  s.innerHTML=`<div class="in"><div class="mini" data-detail="${c.id}" role="button" aria-label="${esc(c.name)}の詳細"><span class="cost" style="background:#1f3a66">${c.cost}</span><div style="min-width:0"><div class="nm"><span class="dot" style="--c:${civCol(c.civ)}"></span>${esc(c.name)}${c.type==='monster'?` <span class="muted">力${c.pw}</span>`:''}</div><div class="s">${esc(c.kw.join('・')||c.text||typeName(c.type))}　<u>詳しく</u></div></div></div>
+   <div class="bt"><button data-rm="${c.id}" ${n?'':'disabled'} aria-label="1枚抜く">−</button><b>${n}/${DB.MAX}</b><button class="pri" data-add="${c.id}" ${c.banned||n>=DB.MAX?'disabled':''} aria-label="1枚入れる">＋</button></div></div>`;
+}
+let HOVER=null;
+
+/* =============== 描画：デッキ =============== */
+function problems(d){
+  const P=[];const n=d.cards.length;
+  if(n<DB.DECK)P.push(['w',`あと${DB.DECK-n}枚必要です`]);else if(n>DB.DECK)P.push(['e',`${n-DB.DECK}枚多すぎます（${DB.DECK}枚ちょうどにしてください）`]);
+  const cnt={};d.cards.forEach(id=>cnt[id]=(cnt[id]||0)+1);
+  Object.entries(cnt).forEach(([id,k])=>{const c=DB.byId[id];if(!c)P.push(['e',`知らないカード（番号${id}）が入っています`]);else{if(k>DB.MAX)P.push(['e',`「${c.name}」が${k}枚あります（${DB.MAX}枚まで）`]);if(c.banned)P.push(['e',`禁止カード「${c.name}」が入っています`]);}});
+  return P;
+}
+function renderDeck(){
+  const d=cur();const n=d.cards.length;
+  $('#dName').value!==d.name&&document.activeElement!==$('#dName')&&($('#dName').value=d.name);
+  $('#hero').innerHTML=Object.values(DB.HERO).map(h=>`<option value="${h.id}" ${d.hero===h.id?'selected':''}>${esc(h.name)}</option>`).join('');
+  const h=DB.HERO[d.hero];$('#heroText').textContent=h?h.text:'';
+  $('#cnt').className='cnt'+(n===DB.DECK?' ok':n>DB.DECK?' over':'');$('#cnt').innerHTML=`<b>${n}</b><span>/ ${DB.DECK}枚</span>${n===DB.DECK?'<span class="muted" style="color:var(--good)">完成</span>':''}`;
+  $('#prog').style.width=Math.min(100,n/DB.DECK*100)+'%';$('#mCount').textContent=`${n}/${DB.DECK}`;
+  $('#probs').innerHTML=n?problems(d).map(([lv,m])=>`<li class="${lv}">${esc(m)}</li>`).join(''):'';
+  $('#undo').disabled=!UNDO.length;$('#redo').disabled=!REDO.length;$('#clear').disabled=!n;
+  if(document.activeElement!==$('#memo'))$('#memo').value=d.memo||'';
+  const cnt={};d.cards.forEach(id=>cnt[id]=(cnt[id]||0)+1);
+  const ids=Object.keys(cnt).map(Number).sort((a,b)=>{const A=DB.byId[a],B=DB.byId[b];return (A?A.cost:99)-(B?B.cost:99)||a-b;});
+  if(!n){$('#deck').innerHTML=`<p class="empty">まだカードが入っていません。<br>左の一覧からカードをクリックして入れましょう。<br><button class="ghost sm" id="btnCodeIn2" style="margin-top:8px">デッキコードから読み込む</button></p>`;}
+  else if(VIEW==='list'){
+    const groups={};ids.forEach(id=>{const c=DB.byId[id];const k=c?c.cost:'?';(groups[k]=groups[k]||[]).push(id);});
+    $('#deck').innerHTML=Object.keys(groups).sort((a,b)=>a-b).map(k=>`<div class="grp"><span>コスト${k}</span><span>${groups[k].reduce((s,id)=>s+cnt[id],0)}枚</span></div><ul class="dl">${groups[k].map(id=>{const c=DB.byId[id];if(!c)return `<li><span class="nm bad">知らないカード（${id}）</span><span class="x">×${cnt[id]}</span><button class="ghost ic" data-rm="${id}" aria-label="1枚抜く">−</button></li>`;
+      return `<li data-sel="${id}" class="${SEL===id?'sel':''}"><span class="cost" style="background:#1f3a66">${c.cost}</span><span class="dot" style="--c:${civCol(c.civ)}"></span><span class="nm${c.banned?' bad':''}">${esc(c.name)}</span><span class="ty">${esc(typeName(c.type))}</span><span class="x${cnt[id]>DB.MAX?' bad':''}">×${cnt[id]}</span><button class="ghost ic" data-rm="${id}" aria-label="${esc(c.name)}を1枚抜く">−</button><button class="ghost ic" data-add="${id}" ${cnt[id]>=DB.MAX||c.banned?'disabled':''} aria-label="${esc(c.name)}を1枚入れる">＋</button></li>`;}).join('')}</ul>`).join('');
+  }else{
+    $('#deck').innerHTML=`<div class="dgrid">${ids.map(id=>{const c=DB.byId[id];if(!c)return '';return `<div class="dc${SEL===id?' sel':''}" style="--c:${civCol(c.civ)}" data-sel="${id}" title="クリックで選ぶ・右クリックで1枚抜く"><span class="cost">${c.cost}</span><b>${esc(c.name)}</b><span class="n">×${cnt[id]}</span></div>`;}).join('')}</div>`;
+  }
+}
+function renderStats(){
+  const cards=cur().cards.map(id=>DB.byId[id]).filter(Boolean);const n=cards.length;
+  const keys=['0','1','2','3','4','5','6','7','8','9','10+'];const key=c=>c.cost>=10?'10+':String(c.cost);
+  const cc=keys.map(k=>cards.filter(c=>key(c)===k));const mx=Math.max(4,...cc.map(a=>a.length));
+  const avg=n?(cards.reduce((s,c)=>s+c.cost,0)/n).toFixed(2):'—';
+  const types=Object.keys(DB.TYPES).map(t=>[typeName(t),cards.filter(c=>c.type===t).length]);
+  const civs=Object.keys(DB.CIV).map(k=>[k,cards.filter(c=>c.civ===k).length]).filter(x=>x[1]);
+  $('#stats').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:14px">コスト</h2><span class="muted">平均 <b style="color:var(--ink);font-size:14px">${avg}</b></span></div>
+   <div class="bars" role="img" aria-label="デッキのコスト別の枚数：${keys.map((k,i)=>`コスト${k}が${cc[i].length}枚`).join('、')}">${keys.map((k,i)=>`<div class="b${cc[i].length?'':' z'}" data-tip="${i}"><em>${cc[i].length}</em><i style="height:${cc[i].length/mx*62}px"></i></div>`).join('')}</div>
+   <div class="bx">${keys.map(k=>`<span>${k}</span>`).join('')}</div>
+   <div class="row">${types.map(([t,k])=>`<span>${esc(t)} <b>${k}</b></span>`).join('')}<span>進化専用 <b>${cards.filter(c=>c.evoOnly).length}</b></span></div>
+   <div class="row">${civs.length?civs.map(([k,v])=>`<span><span class="dot" style="--c:${civCol(k)}"></span>${esc(civName(k))} <b>${v}</b></span>`).join(''):'<span>文明：まだありません</span>'}</div>`;
+  STATS_CC=cc;
+}
+let STATS_CC=[];
+function renderAll(){renderPool();renderPrev();renderSheet();renderDeck();renderStats();}
+
+/* =============== ダイアログ =============== */
+function openDlg(html){const d=$('#dlg');d.innerHTML=html;if(!d.open)d.showModal();}
+let ASK=null;
+function ask(msg,yesLabel,onYes,onNo){ASK={onYes,onNo};openDlg(`<p style="margin:0 0 14px;font-size:15px">${esc(msg)}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button id="askNo">やめる</button><button class="danger" id="askYes">${esc(yesLabel)}</button></div>`);setTimeout(()=>$('#askNo')&&$('#askNo').focus());}
+function decksDialog(){
+  const L=[...STORE.decks].sort((a,b)=>b.updated-a.updated);
+  openDlg(`<h2>保存したデッキ</h2><p class="muted">デッキはこのブラウザの中に自動で保存されています。別の端末に移すときは「コード・共有」を使ってください。</p>
+   <ul class="dlist">${L.map(d=>`<li class="${d.id===STORE.current?'cur':''}"><div class="nm"><b>${esc(d.name)}</b><span class="muted">${d.cards.length}/${DB.DECK}枚・${esc((DB.HERO[d.hero]||{}).name||'')}・${new Date(d.updated).toLocaleDateString('ja-JP')}</span></div>
+     ${d.id===STORE.current?'<span class="muted">編集中</span>':`<button class="sm pri" data-open="${d.id}">開く</button>`}<button class="sm ghost" data-dup="${d.id}">複製</button><button class="sm danger" data-del="${d.id}" aria-label="${esc(d.name)}を削除">削除</button></li>`).join('')}</ul>
+   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="ghost" id="dlgNew">新しいデッキ</button><button data-close>閉じる</button></div>`);
+}
+function shareDialog(){
+  const d=cur();const code=deckToCode(d.cards);const base=GAME_URL+'deckbuilder.html';
+  const url=base+'#'+new URLSearchParams({deck:code,hero:d.hero,name:d.name}).toString();
+  const P=problems(d);
+  openDlg(`<h2>コード・共有</h2>
+   ${P.length?`<ul class="probs" style="margin:8px 0">${P.map(([lv,m])=>`<li class="${lv}">${esc(m)}</li>`).join('')}</ul>`:''}
+   <h3 style="font-size:14px;margin:12px 0 4px">デッキコード</h3><p class="muted" style="margin:0 0 4px">ゲームの「デッキ編集」→「コードから作る」に貼ると、このデッキで遊べます。</p>
+   <div class="code" id="shCode">${esc(code)}</div><button class="pri sm" style="margin-top:6px" data-copy="code">コードをコピー</button>
+   <h3 style="font-size:14px;margin:14px 0 4px">共有用のURL</h3><p class="muted" style="margin:0 0 4px">Discordなどに貼ると、相手は開くだけでこのデッキ（術者と名前も）を見られます。</p>
+   <div class="code" id="shUrl">${esc(url)}</div><button class="sm" style="margin-top:6px" data-copy="url">URLをコピー</button>
+   <div style="display:flex;justify-content:flex-end;margin-top:12px"><button data-close>閉じる</button></div>`);
+}
+function codeInDialog(){
+  openDlg(`<h2>デッキコードから読み込む</h2><p class="muted">SF1- で始まるデッキコードを貼ってください。新しいデッキとして読み込みます。</p>
+   <input id="codeIn" style="width:100%;font-family:monospace" placeholder="SF1-…" autocomplete="off">
+   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button data-close>やめる</button><button class="pri" id="codeGo">読み込む</button></div>`);
+  setTimeout(()=>$('#codeIn')&&$('#codeIn').focus());
+}
+function importCode(code,name,hero){
+  const ids=codeToDeck(code);if(!ids||!ids.length){toast('デッキコードを読めませんでした（SF1- で始まるコードを貼ってください）');return false;}
+  const {ids:ok,notes}=sanitize(ids);const d=newDeck(name||'読み込んだデッキ',ok,DB.HERO[hero]?hero:'H1');STORE.decks.push(d);switchDeck(d.id);
+  toast(`読み込みました（${ok.length}/${DB.DECK}枚）`+(notes.length?`。${notes.join('・')}は入れませんでした`:''));return true;
+}
+
+/* =============== 操作 =============== */
+let longT=null,longFired=false;
+document.addEventListener('pointerdown',e=>{const p=e.target.closest('.pc,.dc');if(!p||e.pointerType==='mouse')return;longFired=false;clearTimeout(longT);longT=setTimeout(()=>{longFired=true;const id=+(p.dataset.id||p.dataset.sel);removeCard(id);if(navigator.vibrate)navigator.vibrate(15);},480);});
+['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,()=>clearTimeout(longT),true));
+document.addEventListener('contextmenu',e=>{const p=e.target.closest('.pc,.dc,.dl li[data-sel]');if(!p)return;e.preventDefault();if(longFired)return;removeCard(+(p.dataset.id||p.dataset.sel));});
+document.addEventListener('mouseover',e=>{const p=e.target.closest('.pc,.dc,.dl li[data-sel]');const id=p?+(p.dataset.id||p.dataset.sel):null;if(id!==HOVER&&(p||e.target.closest('.col.pool,.col.deck'))){HOVER=id;renderPrev();}});
+document.addEventListener('mouseleave',()=>{HOVER=null;renderPrev();});
+document.addEventListener('click',e=>{
+  if(longFired){longFired=false;e.preventDefault();return;}
+  const t=e.target.closest('button,.pc,.dc,.dl li[data-sel],[data-detail]');if(!t)return;const ds=t.dataset;
+  if(t.classList.contains('pc')){addCard(+ds.id);return;}
+  if(ds.add){addCard(+ds.add);return;}
+  if(ds.rm){removeCard(+ds.rm);return;}
+  if(ds.sel&&!t.matches('button')){SEL=+ds.sel;HOVER=null;renderAll();return;}
+  if(ds.detail){const c=DB.byId[+ds.detail];if(c)openDlg(bigCard(c)+`<div style="display:flex;justify-content:flex-end;margin-top:10px"><button data-close>閉じる</button></div>`);return;}
+  if(ds.fciv){F.civ.has(ds.fciv)?F.civ.delete(ds.fciv):F.civ.add(ds.fciv);renderFilters();renderPool();return;}
+  if(ds.ftype){F.type.has(ds.ftype)?F.type.delete(ds.ftype):F.type.add(ds.ftype);renderFilters();renderPool();return;}
+  if(ds.fcost){F.cost.has(ds.fcost)?F.cost.delete(ds.fcost):F.cost.add(ds.fcost);renderFilters();renderPool();return;}
+  if(ds.m){$('#cols').dataset.m=ds.m;document.querySelectorAll('#mtabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.m===ds.m));window.scrollTo(0,0);return;}
+  if(ds.close!=null){$('#dlg').close();return;}
+  if(ds.open){switchDeck(ds.open);$('#dlg').close();return;}
+  if(ds.dup){const s=STORE.decks.find(d=>d.id===ds.dup);const d=newDeck(s.name+'（コピー）',s.cards,s.hero);d.memo=s.memo;STORE.decks.push(d);save();decksDialog();return;}
+  if(ds.del){const s=STORE.decks.find(d=>d.id===ds.del);ask(`「${s.name}」を削除しますか？元に戻せません。`,'削除する',()=>{STORE.decks=STORE.decks.filter(d=>d!==s);if(!STORE.decks.length)STORE.decks.push(newDeck());if(STORE.current===s.id)switchDeck(STORE.decks[0].id);else save();decksDialog();},decksDialog);return;}
+  if(ds.copy){const txt=$(ds.copy==='code'?'#shCode':'#shUrl').textContent;copyText(txt).then(ok=>toast(ok?'コピーしました':'コピーできませんでした。手で選んでコピーしてください'));return;}
+  switch(t.id){
+    case 'btnDecks':decksDialog();break;
+    case 'btnNew':case 'dlgNew':{const d=newDeck();STORE.decks.push(d);switchDeck(d.id);if($('#dlg').open)$('#dlg').close();toast('新しいデッキを作りました');break;}
+    case 'btnShare':shareDialog();break;
+    case 'btnCodeIn':case 'btnCodeIn2':codeInDialog();break;
+    case 'codeGo':if(importCode($('#codeIn').value))$('#dlg').close();break;
+    case 'undo':undo();break;case 'redo':redo();break;
+    case 'clear':ask('デッキのカードを全部外しますか？（「元に戻す」で戻せます）','全部外す',()=>{$('#dlg').close();setCards([]);},()=>$('#dlg').close());break;
+    case 'askYes':{const a=ASK;ASK=null;a&&a.onYes();break;}
+    case 'askNo':{const a=ASK;ASK=null;a&&a.onNo?a.onNo():$('#dlg').close();break;}
+    case 'vList':case 'vGrid':VIEW=t.id==='vList'?'list':'grid';$('#vList').setAttribute('aria-pressed',VIEW==='list');$('#vGrid').setAttribute('aria-pressed',VIEW==='grid');renderDeck();break;
+    case 'freset':Object.assign(F,{q:'',kw:'',inDeck:false});F.civ.clear();F.type.clear();F.cost.clear();$('#q').value='';$('#fkw').value='';$('#fin').checked=false;renderFilters();renderPool();break;
+    case 'retry':location.reload();break;
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.classList&&e.target.classList.contains('pc')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();addCard(+e.target.dataset.id);setTimeout(()=>{const p=document.querySelector(`.pc[data-id="${e.target.dataset.id}"]`);p&&p.focus();});}
+  if(e.target.classList&&e.target.classList.contains('pc')&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();removeCard(+e.target.dataset.id);setTimeout(()=>{const p=document.querySelector(`.pc[data-id="${e.target.dataset.id}"]`);p&&p.focus();});}
+  if(e.key==='Enter'&&e.target.id==='codeIn'){$('#codeGo').click();}
+  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if(!typing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
+  if(!typing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
+});
+document.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('pc')){HOVER=+e.target.dataset.id;renderPrev();}});
+document.addEventListener('input',e=>{
+  if(e.target.id==='q'){F.q=e.target.value;renderPool();}
+  if(e.target.id==='dName'){cur().name=e.target.value.trim()||'名前なし';cur().updated=Date.now();save();}
+  if(e.target.id==='memo'){cur().memo=e.target.value;cur().updated=Date.now();save();}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='fsort'){F.sort=e.target.value;renderPool();}
+  if(e.target.id==='fkw'){F.kw=e.target.value;renderPool();}
+  if(e.target.id==='fin'){F.inDeck=e.target.checked;renderPool();}
+  if(e.target.id==='hero'){cur().hero=e.target.value;cur().updated=Date.now();save();renderDeck();}
+});
+/* コストの棒にカーソル：そのコストのカード */
+document.addEventListener('mousemove',e=>{const b=e.target.closest('.bars .b');let t=$('.tip');if(!b){t&&t.remove();return;}const i=+b.dataset.tip;const L=STATS_CC[i]||[];
+  if(!t){t=document.createElement('div');t.className='tip';document.body.appendChild(t);}
+  const k=['0','1','2','3','4','5','6','7','8','9','10+'][i];const cnt={};L.forEach(c=>cnt[c.name]=(cnt[c.name]||0)+1);
+  t.innerHTML=`<b>コスト${k}：${L.length}枚</b>${L.length?'<br>'+Object.entries(cnt).map(([n,v])=>`${esc(n)} ×${v}`).join('<br>'):''}`;
+  t.style.left=Math.min(e.clientX+12,innerWidth-270)+'px';t.style.top=(e.clientY-12-t.offsetHeight)+'px';});
+$('#dlg').addEventListener('click',e=>{if(e.target===$('#dlg'))$('#dlg').close();});
+
+/* =============== 起動 =============== */
+async function getSource(){
+  if(window.SF_INDEX_HTML)return window.SF_INDEX_HTML; /* 確認用：埋め込み版 */
+  for(const u of ['index.html',GAME_URL+'index.html']){try{const r=await fetch(u,{cache:'no-store'});if(r.ok)return await r.text();}catch(e){}}
+  return null;
+}
+async function init(){
+  if(location.protocol==='file:'||window.SF_INDEX_HTML)$('#gameLink').href=GAME_URL;
+  const src=await getSource();
+  if(!src){document.querySelector('.cols').insertAdjacentHTML('beforebegin',`<div class="banner">カードのデータを読み込めませんでした。インターネットにつながっているか確認して、<button class="sm" id="retry">もう一度読み込む</button></div>`);return;}
+  try{const g=parseGame(src);Object.assign(DB,g);DB.byId={};DB.cards.forEach(c=>DB.byId[c.id]=c);}catch(err){document.querySelector('.cols').insertAdjacentHTML('beforebegin',`<div class="banner">カードのデータを読み取れませんでした：${esc(err.message)}</div>`);return;}
+  load();
+  if(!STORE.decks.length)STORE.decks.push(newDeck());
+  if(!cur())STORE.current=STORE.decks[0].id;
+  /* 共有URL（#deck=…）で開かれたとき */
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('deck')){importCode(h.get('deck'),h.get('name')||'共有されたデッキ',h.get('hero'));history.replaceState(null,'',location.pathname+location.search);}
+  const kws=[...new Set(DB.cards.flatMap(c=>c.kw))].sort((a,b)=>a.localeCompare(b,'ja'));
+  $('#fkw').innerHTML='<option value="">能力：すべて</option>'+kws.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');
+  renderFilters();renderAll();save();
+}
+init();
+</script>
+</body>
+</html>
