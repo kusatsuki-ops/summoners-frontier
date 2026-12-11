@@ -116,7 +116,11 @@ const CIV={L:['光','#cfa92c'],D:['闇','#7a4fa0'],F:['火','#d2553f'],W:['水',
 const KW={'壁':'攻撃範囲を持たない（攻撃も反撃もできない）','射程2':'2マス先まで攻撃できる。射程の届かない相手からは反撃を受けない','疾走':'2マスまで移動できる','すり抜け':'移動時に他のユニットをすり抜けられる','瞬間移動':'3マス以内の好きな空きマスへ直接移動できる','群れ':'移動すると、元の位置の上下左右にいた味方の従者も同じ向きに同じだけ動く','降臨':'敵陣以外のどの空きマスにも召喚できる','不壊':'カードの効果では破壊されない（効果のダメージでは力が1残る。戦闘では倒れる）','静止':'次の自分のターン、移動も攻撃もできない','貫通':'攻撃したとき、攻撃対象のすぐ奥（同じ向きの次のマス）にいる相手のユニットにも同じダメージを与える','鉄壁':'受けるダメージ-1','再生':'自分のターン開始時に力が1回復','先制':'攻撃時、反撃より先にダメージを与える（弱った力で反撃される）','吸血':'攻撃で与えたダメージ分、自身の力が回復（反撃では発動しない）','2回行動':'1ターンに2回行動できる','道連れ':'攻撃して反撃で倒れた時、攻撃した相手の従者も破壊する（術者には無効）','押し出し':'攻撃した相手が倒れなければ、1マス奥へ強制移動させる'};
 const TYPES={monster:['従者','#4a6a3a'],spell:['スペル','#6a3d8f'],weapon:['ウエポン','#8a5a1e'],ride:['ライドオン','#1e6f78']};
 
-/* ---------- カード定義（82種＋トークン） ---------- */
+/* ---------- カード定義（82種＋トークン） ----------
+   カード番号（SV/SP/WP/RD の最初の数字）はデッキコードに使われる。
+   ・一度決めた番号は変えない。カードを削除しても番号は再利用しない。
+   ・新しいカードは今の最大番号の次（83, 84, …）から付ける。1〜899 まで使える。
+   ・トークン（デッキに入らないカード）は 901 以降。 */
 const SV=(id,civ,name,cost,pw,kw,text,ex={})=>({id,civ,name,type:'monster',cost,pw,kw,text,...ex});
 const SP=(id,civ,name,cost,text,ex={})=>({id,civ,name,type:'spell',cost,kw:[],text,...ex});
 const WP=(id,civ,name,cost,text,ex={})=>({id,civ,name,type:'weapon',cost,text,...ex});
@@ -210,7 +214,7 @@ SV(68,'D','冥途の案内人',2,2,[],'召喚時：山札からコスト6のカ�
 SV(69,'F','斥候の火鼠',2,2,['疾走'],'召喚時：山札からコスト6のカードを1枚選んで手札に加える。',{onSummon:async u=>search6(u)}),
 SV(70,'W','波間の占い師',2,2,['すり抜け'],'召喚時：山札からコスト6のカードを1枚選んで手札に加える。',{onSummon:async u=>search6(u)}),
 SV(71,'N','森の探し人',2,2,['群れ'],'召喚時：山札からコスト6のカードを1枚選んで手札に加える。',{onSummon:async u=>search6(u)}),
-SV(72,'F','炎軍の将',6,5,[],'召喚時：トークン「炎の兵」（力1・群れ・合成進化の素材にできない）を5体、このカードの周りの空きマスに出す（足りなければ自陣の空きマス）。',{onSummon:async u=>{const p=u.owner,cells=around1(u);for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(!G.board[r][c]&&zoneOK(p,r,c)&&!cells.some(([a,b])=>a===r&&b===c))cells.push([r,c]);cells.sort((x,y)=>(Math.abs(x[0]-u.r)+Math.abs(x[1]-u.c))-(Math.abs(y[0]-u.r)+Math.abs(y[1]-u.c)));let n=0;for(const [r,c] of cells){if(n>=5)break;if(G.board[r][c])continue;summon(p,97,r,c);n++;}log(`炎の兵を${n}体出した`);}}),
+SV(72,'F','炎軍の将',6,5,[],'召喚時：トークン「炎の兵」（力1・群れ・合成進化の素材にできない）を5体、このカードの周りの空きマスに出す（足りなければ自陣の空きマス）。',{onSummon:async u=>{const p=u.owner,cells=around1(u);for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(!G.board[r][c]&&zoneOK(p,r,c)&&!cells.some(([a,b])=>a===r&&b===c))cells.push([r,c]);cells.sort((x,y)=>(Math.abs(x[0]-u.r)+Math.abs(x[1]-u.c))-(Math.abs(y[0]-u.r)+Math.abs(y[1]-u.c)));let n=0;for(const [r,c] of cells){if(n>=5)break;if(G.board[r][c])continue;summon(p,901,r,c);n++;}log(`炎の兵を${n}体出した`);}}),
 SP(65,'W','静止の潮',2,'相手のユニット1体（術者も可）を静止させる：次の相手ターン、移動も攻撃もできない。',{tgt:isEnemy,prompt:'静止させる相手のユニット',cast:async(p,t)=>{t.frozen=true;fx(t,'静止','d');log(`${cardOf(t).name} は静止した（次のターン行動不可）`);}}),
 SV(66,'L','聖域の旗手',3,4,['貫通'],'場にいる間、このカードのすぐ後ろ（自陣側）の1マスも自分の召誕ゾーンになる。',{zoneBehind:true}),
 SP(53,'D','相討ちの呪い',3,'自分の従者1体を破壊し、相手の従者1体を破壊する。',{tgt:p=>u=>u.owner===p&&!u.hero&&!has(u,'不壊'),canPlay:p=>U().some(u=>u.owner!==p&&!u.hero&&!has(u,'不壊')),cantMsg:'破壊できる相手の従者がいません',prompt:'破壊する自分の従者',cast:async(p,t)=>{destroyUnit(t);processDeaths();const e=await pickUnit('破壊する相手の従者',u=>u.owner!==p&&!u.hero&&!has(u,'不壊'));if(e)destroyUnit(e);}}),
@@ -221,7 +225,7 @@ SP(57,'D','魂の転生',1,'自分の従者1体を破壊し、そのコスト未
 SV(58,'F','炎の種火',1,2,[],'合成進化の素材にするとき、コスト3として数える。',{evoCost:3}),
 SV(59,'L','虹光の天使',2,3,['降臨','貫通'],'合成進化の素材にすると、進化先の文明を自由に選べる。',{anyCiv:true}),
 SP(60,'L','強制召喚の儀',1,'相手の山札からコスト1の従者をランダムに1体、こちらが選んだ空きマスに相手の従者として出させる（召喚時効果は発動しない）。',{canPlay:p=>G.players[1-p].deck.some(id=>CARD[id].type==='monster'&&CARD[id].cost===1),cantMsg:'相手の山札にコスト1の従者がいません',cast:async p=>{const o=1-p,list=G.players[o].deck.filter(id=>CARD[id].type==='monster'&&CARD[id].cost===1);const id=list[rnd(list.length)];const c=await pickCell(`${CARD[id].name}（相手の従者）を出すマスを選択`,(r,cc)=>!unitAt(r,cc));if(!c)return;const nu=fromDeck(o,id,c.r,c.c);nu.actionsLeft=0;log(`相手の山札から ${CARD[id].name} を強制召喚`);}}),
-SV(61,'N','豊穣の守護獣',4,5,['不壊'],'勝利時：手札に「豊穣の実り」（コスト0・MP+5・使用後は除外）を得る。',{onWin:u=>{G.players[u.owner].hand.push(98);log('豊穣の実りを得た');}}),
+SV(61,'N','豊穣の守護獣',4,5,['不壊'],'勝利時：手札に「豊穣の実り」（コスト0・MP+5・使用後は除外）を得る。',{onWin:u=>{G.players[u.owner].hand.push(902);log('豊穣の実りを得た');}}),
 SP(62,'F','爆風',2,'相手のユニット1体（術者も可）に1ダメージを与え、上下左右の空きマスへ1マス吹き飛ばす。',{tgt:p=>u=>u.owner!==p&&around1(u).length>0,prompt:'吹き飛ばす相手のユニット',cast:async(p,t)=>{dealDamage(t,1);const c=await pickCell('吹き飛ばす先（隣の空きマス）',(r,cc)=>!unitAt(r,cc)&&Math.abs(r-t.r)+Math.abs(cc-t.c)===1);if(c&&G.units[t.uid])moveUnit(t,c.r,c.c);}}),
 SP(63,'W','入れ替えの渦',2,'従者2体（どちらの陣営でも可・術者は選べない）の位置を入れ替える。',{canPlay:()=>U().filter(u=>!u.hero).length>=2,cantMsg:'従者が2体以上必要です',cast:async p=>{const a=await pickUnit('入れ替える1体目（従者）',u=>!u.hero,true);if(!a)return;const b=await pickUnit('入れ替える2体目（従者）',u=>!u.hero&&u.uid!==a.uid);if(!b)return;const ar=a.r,ac=a.c;G.board[b.r][b.c]=a.uid;G.board[ar][ac]=b.uid;a.r=b.r;a.c=b.c;b.r=ar;b.c=ac;log(`${cardOf(a).name} と ${cardOf(b).name} の位置を入れ替えた`);}}),
 SP(64,'N','大地の行進',1,'自分の従者全てを同じ向きに1マス動かす（向きは1体目の隣のマスを選んで決める）。',{tgt:p=>u=>u.owner===p&&!u.hero&&around1(u).length>0,prompt:'向きを決める自分の従者',cast:async(p,t)=>{const c=await pickCell('進む向き（隣の空きマス）',(r,cc)=>!unitAt(r,cc)&&Math.abs(r-t.r)+Math.abs(cc-t.c)===1);if(!c)return;const dr=c.r-t.r,dc=c.c-t.c;const ms=U().filter(isMyMon(p)).sort((x,y)=>(y.r*dr+y.c*dc)-(x.r*dr+x.c*dc));let n=0;for(const u of ms){const nr=u.r+dr,nc=u.c+dc;if(inB(nr,nc)&&!G.board[nr][nc]){moveUnit(u,nr,nc);n++;}}log(`大地の行進：${n}体が前進`);}}),
@@ -230,10 +234,10 @@ SV(52,'F','凱旋の覇王',7,8,['疾走'],'勝利時：自分のユニット全
 ];
 const CARD={};CARDS.forEach(c=>CARD[c.id]=c);
 const HERO={H1:{id:'H1',name:'勇者',hp:10,kw:['群れ'],text:'群れを持つ：勇者が移動すると、元の位置の上下左右にいた味方の従者も一緒に動く。'},H2:{id:'H2',name:'狂戦士',hp:10,kw:[],text:'ウエポンを2つまで装備できる。'},H3:{id:'H3',name:'賢者',hp:10,kw:[],text:'毎ターン開始時、手札に「賢者の秘術」（コスト0・MP+2・使用後は除外）を得る。'},H4:{id:'H4',name:'忍者',hp:10,mov:2,kw:[],text:'術者が2マスまで移動できる。'}};
-const SAGE={id:99,civ:'N',name:'賢者の秘術',type:'spell',cost:0,kw:[],token:true,text:'MPを2回復（上限は術者の力）。使用後は除外される。',cast:async p=>gainMP(p,2)};
-CARD[99]=SAGE;
-CARD[97]={id:97,civ:'F',name:'炎の兵',type:'monster',cost:0,pw:1,kw:['群れ'],token:true,noEvo:true,text:'トークン。合成進化の素材にできない。場を離れると消える（山札にも手札にも戻らない）。'};
-CARD[98]={id:98,civ:'N',name:'豊穣の実り',type:'spell',cost:0,kw:[],token:true,text:'MPを5回復（上限は術者の力）。使用後は除外される。',cast:async p=>gainMP(p,5)};
+const SAGE={id:903,civ:'N',name:'賢者の秘術',type:'spell',cost:0,kw:[],token:true,text:'MPを2回復（上限は術者の力）。使用後は除外される。',cast:async p=>gainMP(p,2)};
+CARD[903]=SAGE;
+CARD[901]={id:901,civ:'F',name:'炎の兵',type:'monster',cost:0,pw:1,kw:['群れ'],token:true,noEvo:true,text:'トークン。合成進化の素材にできない。場を離れると消える（山札にも手札にも戻らない）。'};
+CARD[902]={id:902,civ:'N',name:'豊穣の実り',type:'spell',cost:0,kw:[],token:true,text:'MPを5回復（上限は術者の力）。使用後は除外される。',cast:async p=>gainMP(p,5)};
 
 /* ---------- 状態とヘルパー ---------- */
 let G=null, SET=null, toastT=null;
@@ -401,7 +405,7 @@ function startTurn(){
   for(const u of U())if(u.owner===p){u.sealed=u.frozen;u.frozen=false;u.moved=false;u.actionsLeft=u.sealed?0:(has(u,'2回行動')?2:1);if(has(u,'再生'))heal(u,1);}
   log(`―― ${pn(p)} のターン（${Math.ceil(G.turnNo/2)}巡目）――`);
   if(G.turnNo===1)log('先攻1ターン目はドローなし');else for(let i=0;i<DRAW;i++)draw(p);
-  if(heroOf(p).cardId==='H3'){P.hand.push(99);log(`${pn(p)} は賢者の秘術を得た`);}
+  if(heroOf(p).cardId==='H3'){P.hand.push(903);log(`${pn(p)} は賢者の秘術を得た`);}
   G.handoff=!G.online;
 }
 function endTurn(){
