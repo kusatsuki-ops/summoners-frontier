@@ -124,7 +124,7 @@ button.evo{background:#7a4fa0}button.sm{min-height:30px;padding:2px 10px;font-si
 
 <script>
 {
-const ROWS=5,COLS=8,MAXMANA=24,DECK=24,DRAW=1,UPKEEP=1,REGEN=4;
+const ROWS=5,COLS=8,MAXMANA=24,DECK=30,DRAW=1,UPKEEP=1,REGEN=4;
 const rnd=n=>Math.floor(Math.random()*n);
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -156,13 +156,13 @@ const fromDeck=(p,id,r,c)=>{const P=G.players[p];P.deck.splice(P.deck.indexOf(id
 
 const CARDS=[
 /* 光：位置無視召喚・範囲攻撃・全域制御 */
-SV(1,'L','見習い天使',1,2,['降臨','貫通'],''),
+SV(1,'L','見習い天使',1,1,['降臨','貫通'],''),
 SV(2,'L','聖盾の守護者',2,5,['壁','降臨','鉄壁'],''),
-SV(3,'L','光弓の射手',3,3,['射程2','降臨','貫通'],''),
-SV(4,'L','裁きの天使',4,5,['降臨','貫通'],'召喚時：隣接する敵ユニット全てに1ダメージ。',{onSummon:async u=>around(u).filter(isEnemy(u.owner)).forEach(t=>dealDamage(t,1))}),
-SV(5,'L','転移の大司祭',5,5,['瞬間移動','貫通'],'【禁止カード】召喚時：自分の従者1体を好きな空きマスへ瞬間移動させてよい。',{banned:true,onSummon:async u=>{const t=await pickUnit('瞬間移動させる自分の従者（右クリック/キャンセルで省略）',isMyMon(u.owner),true);if(!t)return;const c=await pickCell('移動先の空きマス',(r,cc)=>!unitAt(r,cc),true);if(c)moveUnit(t,c.r,c.c);}}),
-SV(6,'L','白銀の聖騎士',6,8,['先制','降臨','貫通'],''),
-SV(7,'L','天上の審判者',8,10,['降臨','射程2','貫通'],'進化時：相手の従者1体を除外する。（除外効果を持つため、場を離れると山札に戻らず除外される）',{selfExile:true,onEvolve:async u=>{const t=await pickUnit('除外する相手の従者',isEnemyMon(u.owner));if(t)removeUnit(t,'exile');}}),
+SV(3,'L','光弓の射手',3,1,['射程2','降臨','貫通'],''),
+SV(4,'L','裁きの天使',4,2,['降臨','貫通'],'召喚時：隣接する敵ユニット全てに1ダメージ。',{onSummon:async u=>around(u).filter(isEnemy(u.owner)).forEach(t=>dealDamage(t,1))}),
+SV(5,'L','転移の大司祭',5,2,['瞬間移動','貫通'],'【禁止カード】召喚時：自分の従者1体を好きな空きマスへ瞬間移動させてよい。',{banned:true,onSummon:async u=>{const t=await pickUnit('瞬間移動させる自分の従者（右クリック/キャンセルで省略）',isMyMon(u.owner),true);if(!t)return;const c=await pickCell('移動先の空きマス',(r,cc)=>!unitAt(r,cc),true);if(c)moveUnit(t,c.r,c.c);}}),
+SV(6,'L','白銀の聖騎士',6,4,['先制','降臨','貫通'],''),
+SV(7,'L','天上の審判者',8,4,['降臨','射程2','貫通'],'進化時：相手の従者1体を除外する。（除外効果を持つため、場を離れると山札に戻らず除外される）',{selfExile:true,onEvolve:async u=>{const t=await pickUnit('除外する相手の従者',isEnemyMon(u.owner));if(t)removeUnit(t,'exile');}}),
 SP(8,'L','浄化の光',3,'【禁止カード】コスト3以下の相手の従者1体を除外する。（除外効果を持つため、場を離れると山札に戻らず除外される）',{selfExile:true,banned:true,tgt:p=>u=>u.owner!==p&&!u.hero&&cardOf(u).cost<=3,prompt:'除外する相手の従者（コスト3以下）',cast:async(p,t)=>removeUnit(t,'exile')}),
 SP(9,'L','帰還の門',1,'自分の従者1体を、自陣（召誕ゾーン）の好きな空きマスへワープさせる。',{tgt:isMyMon,prompt:'ワープさせる自分の従者',canPlay:p=>emptyIn(p),cantMsg:'自陣に空きマスがありません',cast:async(p,t)=>{const c=await pickCell('自陣のワープ先',(r,cc)=>!unitAt(r,cc)&&zoneOK(p,r,cc));if(c)moveUnit(t,c.r,c.c);}}),
 RD(10,'L','天使の翼',2,'力+1・瞬間移動を得る',{pw:1,kw:['瞬間移動']}),
@@ -690,7 +690,7 @@ function randomDeck(){
   const cnt={},deck=[];
   const add=(pool,n)=>{let g=0;while(n>0&&g++<5000){const c=pool[rnd(pool.length)];if((cnt[c.id]||0)<3){cnt[c.id]=(cnt[c.id]||0)+1;deck.push(c.id);n--;}}};
   const civs=shuffle(Object.keys(CIV)).slice(0,2),pool=CARDS.filter(c=>civs.includes(c.civ)&&!c.banned);
-  add(pool.filter(c=>c.type==='monster'&&!c.banned),17);add(pool.filter(c=>c.type!=='monster'&&!c.banned),7);
+  add(pool.filter(c=>c.type==='monster'&&!c.banned),21);add(pool.filter(c=>c.type!=='monster'&&!c.banned),9);
   return deck.sort((a,b)=>a-b);
 }
 function loadDeck(i){try{const d=JSON.parse(localStorage.getItem('rot4_deck_'+i)||'null');if(Array.isArray(d)&&validDeck(d))return d;}catch(e){}return randomDeck();}
@@ -761,7 +761,7 @@ function renderSetup(){
    <li><b>合成進化</b>：自分のターンならいつでも（戦闘フェーズ中も）可。隣り合う自分の従者2体（コストx・y）を素材に、<b>コストx+y以下の従者を手札か山札から</b>1体目の位置に出す。<b>文明が違う2体でもよく、進化先は素材どちらかの文明</b>（虹光の天使・虹の架け橋なら文明自由）。MPは使わず、出た従者はすぐ移動＋攻撃できる。連続で進化できる。</li>
   <li><b>合成元</b>：素材は進化先の下に重ね、再進化しても引き継ぐ。従者にカーソルを合わせると一覧を確認できる。進化先が場を離れると、下のカードは山札に戻る。除外や手札戻しは一番上だけに適用。「場を離れると除外」の従者は素材にした時点で除外する。</li>
   <li><b>山札</b>：墓地はない。倒れた従者・使ったスペルは山札に戻してシャッフル。水だけは「山札の上に戻す」「順番操作」ができる。光と闇の強い効果は「除外」で完全に消す。</li>
-  <li><b>デッキ</b>：24枚・同じカード3枚まで・禁止カードは入れられない（浄化の光・転移の大司祭・冥府の召喚師）・初期手札5枚・ターン開始時に1枚引く（先攻1ターン目は引かない）。合成進化は文明が違っても可能なので、多色デッキも組みやすい。</li></ul></details></div>`;
+  <li><b>デッキ</b>：30枚・同じカード3枚まで・禁止カードは入れられない（浄化の光・転移の大司祭・冥府の召喚師）・初期手札5枚・ターン開始時に1枚引く（先攻1ターン目は引かない）。合成進化は文明が違っても可能なので、多色デッキも組みやすい。</li></ul></details></div>`;
   renderLobby();renderSetupOverlay();
 }
 function renderLobby(){
