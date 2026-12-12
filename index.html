@@ -736,7 +736,18 @@ document.addEventListener('input',e=>{if(!SET||G)return;
 function createGame(seats){
   G={board:Array.from({length:ROWS},()=>Array(COLS).fill(null)),units:{},seq:1,players:[],current:0,turnNo:0,phase:'main',log:[],fx:[],sel:null,pending:null,modal:null,busy:false,selHand:null,winner:null,handoff:true,online:false,me:0,rev:0};
   seats.forEach((S0,i)=>{const P={name:S0.name,deck:shuffle([...S0.deck]),hand:[],mp:HERO[S0.hero].hp,exiled:[],rainbow:false};G.players.push(P);
-    const h=mkUnit(i,S0.hero,2,i?COLS-1:0,true);P.heroUid=h.uid;for(let k=0;k<5;k++)P.hand.push(P.deck.shift());});
+const h=mkUnit(i,S0.hero,2,i?COLS-1:0,true);
+P.heroUid=h.uid;
+
+// 先攻・後攻の初期HP設定
+const initialHP = i === 0 ? 6 : 7;
+
+h.pw = initialHP;
+h.maxPw = initialHP;
+P.mp = initialHP;
+
+for(let k=0;k<5;k++)P.hand.push(P.deck.shift());
+});
   log('対戦開始！');
 }
 function startLocal(){
