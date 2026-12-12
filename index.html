@@ -233,7 +233,7 @@ SV(51,'W','叡智の海竜',7,7,['すり抜け'],'勝利時：カードを5枚�
 SV(52,'F','凱旋の覇王',7,8,['疾走'],'勝利時：自分のユニット全て（術者も）の力+5（ずっと）。',{onWin:u=>U().filter(isMine(u.owner)).forEach(t=>{t.maxPw+=5;t.pw+=5;fx(t,'力+5','h');})}),
 ];
 const CARD={};CARDS.forEach(c=>CARD[c.id]=c);
-const HERO={H1:{id:'H1',name:'勇者',hp:10,kw:['群れ'],text:'群れを持つ：勇者が移動すると、元の位置の上下左右にいた味方の従者も一緒に動く。'},H2:{id:'H2',name:'狂戦士',hp:10,kw:[],text:'ウエポンを2つまで装備できる。'},H3:{id:'H3',name:'賢者',hp:10,kw:[],text:'毎ターン開始時、手札に「賢者の秘術」（コスト0・MP+2・使用後は除外）を得る。'},H4:{id:'H4',name:'忍者',hp:10,mov:2,kw:[],text:'術者が2マスまで移動できる。'}};
+const HERO={H1:{id:'H1',name:'勇者',hp:6,kw:['群れ'],text:'群れを持つ：勇者が移動すると、元の位置の上下左右にいた味方の従者も一緒に動く。'},H2:{id:'H2',name:'狂戦士',hp:6,kw:[],text:'ウエポンを2つまで装備できる。'},H3:{id:'H3',name:'賢者',hp:6,kw:[],text:'毎ターン開始時、手札に「賢者の秘術」（コスト0・MP+2・使用後は除外）を得る。'},H4:{id:'H4',name:'忍者',hp:6,mov:2,kw:[],text:'術者が2マスまで移動できる。'}};
 const SAGE={id:903,civ:'N',name:'賢者の秘術',type:'spell',cost:0,kw:[],token:true,text:'MPを2回復（上限は術者の力）。使用後は除外される。',cast:async p=>gainMP(p,2)};
 CARD[903]=SAGE;
 CARD[901]={id:901,civ:'F',name:'炎の兵',type:'monster',cost:0,pw:1,kw:['群れ'],token:true,noEvo:true,text:'トークン。合成進化の素材にできない。場を離れると消える（山札にも手札にも戻らない）。'};
