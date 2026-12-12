@@ -50,6 +50,16 @@ h1,h2,.disp{font-family:"Dela Gothic One",sans-serif;font-weight:400;letter-spac
 .u.o0{background:linear-gradient(160deg,#4f93d8,#285b94)}.u.o1{background:linear-gradient(160deg,#d8645a,#8e2e26)}
 .u.hero{box-shadow:0 0 0 3px var(--gold),0 2px 0 #0006}
 .u.sel{transform:translateY(-4px) scale(1.04);box-shadow:0 0 0 3px #fff,0 6px 12px #0008}
+.u.stacked {
+  bottom: 9%;
+  box-shadow: 0 2px #f8dda0, 0 3px #483821, 0 5px #fff1cd, 0 6px #483821;
+}
+.u .s .under-count {align-self:center;color:#ffe59d;font-size:clamp(9px,1vw,12px);white-space:nowrap}
+.materials {margin-top:8px;border-top:1px solid #ffffff30;padding-top:6px}
+.materials strong {color:var(--gold)}
+.material-list {max-height:160px;overflow-y:auto}
+.material-row {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0}
+.material-row small {color:var(--dim);white-space:nowrap}
 .u.done{filter:grayscale(.75) brightness(.8)}
 .u .n{font-size:clamp(9px,1.25vw,13px);font-weight:800;line-height:1.1;word-break:break-all}
 .u .k{font-size:clamp(8px,1vw,10px);opacity:.9;line-height:1.1}
@@ -282,15 +292,27 @@ function dealDamage(u,n,src){if(!G.units[u.uid]||n<=0)return 0;if(has(u,'鉄壁'
 function heal(u,n){if(!u||!G.units[u.uid])return 0;const cap=u.maxPw+u.temp;const h=Math.max(0,Math.min(n,cap-u.pw));u.pw+=h;if(h)fx(u,'+'+h,'h');return h;}
 function buffTemp(u,n){u.temp+=n;u.pw+=n;fx(u,'力+'+n,'h');}
 function moveUnit(u,r,c){G.board[u.r][u.c]=null;u.r=r;u.c=c;G.board[r][c]=u.uid;}
-function mkUnit(p,cardId,r,c,hero){const uid='u'+(G.seq++);const base=hero?HERO[cardId].hp:CARD[cardId].pw;const u={uid,owner:p,cardId,hero,r,c,pw:base,maxPw:base,temp:0,equips:[],actionsLeft:0,moved:false,frozen:false,sealed:false,evolvedTurn:0};G.units[uid]=u;G.board[r][c]=uid;return u;}
+function mkUnit(p,cardId,r,c,hero){const uid='u'+(G.seq++);const base=hero?HERO[cardId].hp:CARD[cardId].pw;const u={uid,owner:p,cardId,hero,r,c,pw:base,maxPw:base,temp:0,equips:[],materials:[],actionsLeft:0,moved:false,frozen:false,sealed:false,evolvedTurn:0};G.units[uid]=u;G.board[r][c]=uid;return u;}
 function summon(p,id,r,c){const u=mkUnit(p,id,r,c,false);u.actionsLeft=has(u,'2回行動')?2:1;return u;}
 async function evolved(u){u.actionsLeft=has(u,'2回行動')?2:1;u.moved=false;u.evolvedTurn=G.turnNo;fx(u,'進化！','h');log(`${cardOf(u).name} に進化！（すぐ行動できる）`);const c=cardOf(u);if(c.onEvolve)await c.onEvolve(u);processDeaths();}
+// 合成素材はユニットごと取り除き、カードだけを次の従者に引き継ぐ。
+function takeMaterials(u) {
+  const cards = u.materials;
+  removeUnit(u, 'material');
+  return cardOf(u).selfExile ? cards : [u.cardId, ...cards];
+}
 function removeUnit(u,mode){
   if(!G.units[u.uid])return;const P=G.players[u.owner],c=cardOf(u);
   G.board[u.r][u.c]=null;delete G.units[u.uid];if(G.sel===u.uid)G.sel=null;
   u.equips.forEach(id=>toDeck(u.owner,id));
+  if (mode !== 'material' && u.materials.length) {
+    P.deck.push(...u.materials);
+    shuffle(P.deck);
+    log(`${c.name} の合成元${u.materials.length}枚が山札に戻った`);
+  }
   if(c.token){log(`${c.name} は消えた`);return;}
   if(c.selfExile&&mode!=='hand'&&mode!=='exile'){if(mode==='destroy'&&c.onDeath)c.onDeath(u);P.exiled.push(u.cardId);log(`${c.name} は場を離れて除外された`);return;}
+  if(mode==='material')return;
   if(mode==='destroy'){log(`${c.name} は倒れて山札に戻った`);if(c.onDeath)c.onDeath(u);toDeck(u.owner,u.cardId);}
   else if(mode==='hand'){P.hand.push(u.cardId);log(`${c.name} は手札に戻った`);}
   else if(mode==='top'){toDeck(u.owner,u.cardId,true);log(`${c.name} は山札の一番上に戻った`);}
@@ -402,8 +424,10 @@ async function evolve(){
           .map(i => i > used ? i - 1 : i);
       }
     }
-    removeUnit(a,'deck');removeUnit(b,'deck');
-    let nu;if(ch.src==='hand')nu=summon(p,ch.id,r,c);else nu=fromDeck(p,ch.id,r,c);await evolved(nu);
+    const materials = [...takeMaterials(a), ...takeMaterials(b)];
+    const nu = ch.src === 'hand' ? summon(p,ch.id,r,c) : fromDeck(p,ch.id,r,c);
+    nu.materials = materials;
+    await evolved(nu);
   }finally{G.busy=false;render();}
 }
 
@@ -527,10 +551,12 @@ function unitHTML(u){
   const done=cur&&G.phase==='battle'&&u.actionsLeft<=0;
   const eq=eqs(u).map(e=>e.type==='weapon'?'⚔':'🐎').join('');
   const stat=`<b class="pwr${u.pw<u.maxPw?' hurt':''}${u.temp?' up':''}">力 ${u.pw}</b>`;
-  return `<div class="u o${u.owner}${u.hero?' hero':''}${G.sel===u.uid?' sel':''}${done?' done':''}" data-uid="${u.uid}">
+  const count = u.materials.length;
+  const badge = count ? `<b class="under-count">下${count}枚</b>` : '';
+  return `<div class="u o${u.owner}${count?' stacked':''}${u.hero?' hero':''}${G.sel===u.uid?' sel':''}${done?' done':''}" data-uid="${u.uid}">
   ${u.sealed||u.frozen?'<span class="z">止</span>':''}
   <div><div class="n">${civDot(c)}${u.hero?'★':''}${esc(c.name)}${eq}</div><div class="k">${k}</div></div>
-  <div class="s">${stat}</div></div>`;
+  <div class="s">${badge}${stat}</div></div>`;
 }
 function cardHTML(c,attrs='',cls=''){
   const [tn]=TYPES[c.type],cc=CIV[c.civ][1];
@@ -544,7 +570,15 @@ function detailHTML(c,u){
   else if(c.type==='monster')s+=`<div>力 <b>${c.pw}</b>（攻撃力＝体力）</div>`;
   if(c.text&&!(u&&u.hero))s+=`<p style="margin:6px 0">${esc(c.text)}</p>`;
   const ks=u?[...kws(u)]:(c.kw||[]);ks.forEach(k=>s+=`<div><span class="kw">${k}</span>：${KW[k]}</div>`);
-  if(u&&u.equips.length)s+=`<div style="margin-top:6px">装備：${eqs(u).map(e=>esc(e.name)+'('+e.cost+')').join('、')}</div>`;
+  if (u?.materials.length) {
+    const rows = u.materials.map(id => {
+      const card = CARD[id];
+      return `<div class="material-row"><span>${civDot(card)}${esc(card.name)}</span>
+        <small>コスト ${card.cost} ・ 力 ${card.pw}</small></div>`;
+    }).join('');
+    s += `<div class="materials"><strong>合成元（${u.materials.length}枚）</strong>
+      <div class="material-list">${rows}</div></div>`;
+  }
   if(u&&u.sealed)s+='<div class="kw">静止中：このターン行動できない</div>';
   if(u&&u.frozen)s+='<div class="kw">静止：次の自分のターンに行動できない</div>';
   if(u&&!u.hero&&c.zoneBehind)s+='<div class="kw">後ろのマスが召誕ゾーンになっている</div>';
@@ -723,7 +757,8 @@ function renderSetup(){
   <li><b>勝利時</b>：そのユニットが戦闘（攻撃でも反撃でも）で相手を倒し、自分は生き残った時に発動する効果。</li>
   <li><b>自動進行</b>：出せるカードがなければ戦闘フェーズへ、動けるユニットも合成進化もなければターン終了へ自動で進む（画面上部のチェックで切り替え）。</li>
   <li><b>行動</b>：召喚したターンから動ける。1回の行動で「移動（基本1マス）→隣の敵を攻撃」。攻撃された側は射程が届けば反撃。火は2マス移動、水はすり抜け、光は瞬間移動、自然は群れ移動、闇は強制移動が得意。</li>
-  <li><b>合成進化</b>：自分のターンならいつでも（戦闘フェーズ中も）可。隣り合う自分の従者2体（コストx・y）を山札に戻し、<b>コストx+y以下の従者を手札か山札から</b>1体目の位置に出す。<b>文明が違う2体でもよく、進化先は素材どちらかの文明</b>（虹光の天使・虹の架け橋なら文明自由）。MPは使わず、出た従者はすぐ移動＋攻撃できる。連続で進化できる。</li>
+   <li><b>合成進化</b>：自分のターンならいつでも（戦闘フェーズ中も）可。隣り合う自分の従者2体（コストx・y）を素材に、<b>コストx+y以下の従者を手札か山札から</b>1体目の位置に出す。<b>文明が違う2体でもよく、進化先は素材どちらかの文明</b>（虹光の天使・虹の架け橋なら文明自由）。MPは使わず、出た従者はすぐ移動＋攻撃できる。連続で進化できる。</li>
+  <li><b>合成元</b>：素材は進化先の下に重ね、再進化しても引き継ぐ。従者にカーソルを合わせると一覧を確認できる。進化先が場を離れると、下のカードは山札に戻る。除外や手札戻しは一番上だけに適用。「場を離れると除外」の従者は素材にした時点で除外する。</li>
   <li><b>山札</b>：墓地はない。倒れた従者・使ったスペルは山札に戻してシャッフル。水だけは「山札の上に戻す」「順番操作」ができる。光と闇の強い効果は「除外」で完全に消す。</li>
   <li><b>デッキ</b>：24枚・同じカード3枚まで・禁止カードは入れられない（浄化の光・転移の大司祭・冥府の召喚師）・初期手札5枚・ターン開始時に1枚引く（先攻1ターン目は引かない）。合成進化は文明が違っても可能なので、多色デッキも組みやすい。</li></ul></details></div>`;
   renderLobby();renderSetupOverlay();
@@ -917,7 +952,7 @@ function startOnline(){
 }
 function ser(){return {v:3,gid:G.gid,cu:G.current,tn:G.turnNo,ph:G.phase,w:G.winner,sq:G.seq,
   p:G.players.map(P=>[P.name,P.deck,P.hand,P.mp,P.heroUid,0,P.exiled,P.rainbow?1:0]),
-  u:U().map(u=>[u.uid,u.owner,u.cardId,u.hero?1:0,u.r,u.c,u.pw,u.maxPw,u.temp,u.equips,u.actionsLeft,u.moved?1:0,u.frozen?1:0,u.sealed?1:0,u.evolvedTurn]),
+  u:U().map(u=>[u.uid,u.owner,u.cardId,u.hero?1:0,u.r,u.c,u.pw,u.maxPw,u.temp,u.equips,u.actionsLeft,u.moved?1:0,u.frozen?1:0,u.sealed?1:0,u.evolvedTurn,u.materials]),
   l:G.log.slice(0,10).map(x=>String(x).slice(0,60))};}
 function syncOut(){
   if(!G||G.net!=='room')return;const s=ser(),k=JSON.stringify(s);if(k===G.lastKey)return;
@@ -935,9 +970,11 @@ function adopt(st,o){
       log:ids(st.l,x=>typeof x==='string').slice(0,10),fx:same?G.fx:[],sel:null,pending:null,modal:null,busy:false,selHand:null,
       winner:st.w==null?null:(st.w==='draw'?'draw':(st.w?1:0)),winClosed:same?G.winClosed:false,handoff:false,online:true,net:o.net,me:o.seat,gid:String(st.gid),code:o.code,rev:+st.rv||0,
       players:st.p.map(a=>({name:String(a[0]).slice(0,12),deck:ids(a[1],id=>CARD[id]),hand:ids(a[2],id=>CARD[id]),mp:Math.max(0,Math.min(999,+a[3]||0)),heroUid:String(a[4]),exiled:ids(a[6],id=>CARD[id]),rainbow:!!a[7]}))};
-    for(const a of st.u){const [uid,owner,cardId,hero,r,c,pw,mp,tp,eq,al,mv,fr,se,ev]=a;
+     for(const a of st.u){const [uid,owner,cardId,hero,r,c,pw,mp,tp,eq,al,mv,fr,se,ev,stack]=a;
+      const materials = hero ? [] : ids(stack, id => Number.isInteger(id) &&
+        CARD[id]?.type === 'monster' && !CARD[id].token && !CARD[id].selfExile);
       if(!inB(r,c)||g.board[r][c]||!(hero?HERO[cardId]:CARD[cardId]))continue;
-      const u={uid:String(uid),owner:owner?1:0,cardId,hero:!!hero,r,c,pw:+pw||0,maxPw:+mp||1,temp:+tp||0,evolvedTurn:+ev||0,equips:ids(eq,id=>CARD[id]&&CARD[id].type!=='monster'&&CARD[id].type!=='spell'),actionsLeft:Math.max(0,Math.min(2,+al||0)),moved:!!mv,frozen:!!fr,sealed:!!se};
+      const u={uid:String(uid),owner:owner?1:0,cardId,hero:!!hero,r,c,pw:+pw||0,maxPw:+mp||1,temp:+tp||0,evolvedTurn:+ev||0,materials,equips:ids(eq,id=>CARD[id]&&CARD[id].type!=='monster'&&CARD[id].type!=='spell'),actionsLeft:Math.max(0,Math.min(2,+al||0)),moved:!!mv,frozen:!!fr,sealed:!!se};
       g.units[u.uid]=u;g.board[r][c]=u.uid;}
     if(!g.units[g.players[0].heroUid]||!g.units[g.players[1].heroUid])return;
     G=g;G.lastKey=JSON.stringify(ser());
