@@ -579,6 +579,7 @@ function detailHTML(c,u){
     s += `<div class="materials"><strong>合成元（${u.materials.length}枚）</strong>
       <div class="material-list">${rows}</div></div>`;
   }
+　if(u&&u.equips.length)s+=`<div style="margin-top:6px">装備：${eqs(u).map(e=>esc(e.name)+'('+e.cost+')').join('、')}</div>`;
   if(u&&u.sealed)s+='<div class="kw">静止中：このターン行動できない</div>';
   if(u&&u.frozen)s+='<div class="kw">静止：次の自分のターンに行動できない</div>';
   if(u&&!u.hero&&c.zoneBehind)s+='<div class="kw">後ろのマスが召誕ゾーンになっている</div>';
