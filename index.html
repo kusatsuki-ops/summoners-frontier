@@ -72,6 +72,13 @@ button.evo{background:#7a4fa0}button.sm{min-height:30px;padding:2px 10px;font-si
 .hand{display:flex;gap:8px;overflow-x:auto;padding:10px 4px 6px;min-height:178px}
 .card{flex:none;width:118px;height:162px;border-radius:10px;background:#f4ecda;color:#231d12;padding:6px 7px;display:flex;flex-direction:column;gap:2px;cursor:pointer;position:relative;box-shadow:0 3px 0 #0007;transition:transform .12s;border:3px solid var(--tc)}
 .card:hover{transform:translateY(-8px)}.card.no{opacity:.45}.card.act{transform:translateY(-14px);box-shadow:0 0 0 3px var(--gold)}
+.hand .card.return-selected {
+  background: #ffec82;
+  border-color: #ffce26;
+  box-shadow: 0 0 0 2px #ffe45c, 0 3px 8px #0006;
+  transform: translateY(-5px);
+}
+.return-count {margin-top: 5px; font-size: 13px; font-weight: bold; color: var(--gold)}
 .card .cost{position:absolute;top:-8px;left:-8px;width:28px;height:28px;border-radius:50%;background:#1f6fb0;color:#fff;font-weight:800;display:grid;place-items:center;border:2px solid #fff;font-size:14px}
 .card .nm{font-weight:800;font-size:13px;line-height:1.15;padding-left:16px;min-height:30px}
 .card .ty{font-size:10px;color:#fff;background:var(--tc);border-radius:4px;padding:0 5px;align-self:flex-start}
@@ -384,7 +391,17 @@ async function evolve(){
     const cand=evoCands(a,b);
     const k=await pickFromList(`進化先（コスト${(cardOf(a).evoCost||cardOf(a).cost)+(cardOf(b).evoCost||cardOf(b).cost)}以下）を手札か山札から選ぶ`,cand.map(x=>x.id),true,cand.map(x=>x.src==='hand'?'手札':'山札'));if(k==null)return;
     const r=a.r,c=a.c,ch=cand[k];log(`${pn(p)} の合成進化：${cardOf(a).name}＋${cardOf(b).name}（${ch.src==='hand'?'手札':'山札'}から）`);
-    const P=G.players[p];if(ch.src==='hand')P.hand.splice(P.hand.indexOf(ch.id),1);
+ const P=G.players[p];
+    if(ch.src==='hand'){
+      const used = P.hand.indexOf(ch.id);
+      P.hand.splice(used, 1);
+      // 手札から進化先を使ったら、残りのカードの選択位置を合わせる。
+      if (G.phase === 'start') {
+        G.returnSlots = (G.returnSlots || [])
+          .filter(i => i !== used)
+          .map(i => i > used ? i - 1 : i);
+      }
+    }
     removeUnit(a,'deck');removeUnit(b,'deck');
     let nu;if(ch.src==='hand')nu=summon(p,ch.id,r,c);else nu=fromDeck(p,ch.id,r,c);await evolved(nu);
   }finally{G.busy=false;render();}
@@ -401,7 +418,8 @@ function pickFromList(title,ids,cancellable=true,tags=null){return new Promise(r
 
 /* ---------- ターン進行 ---------- */
 function startTurn(){
-  G.turnNo++;const p=G.current,P=G.players[p];P.rainbow=false;P.mp=mpCap(p);G.phase='start';G.sel=null;
+    G.turnNo++;const p=G.current,P=G.players[p];P.rainbow=false;P.mp=mpCap(p);G.phase='start';G.sel=null;
+  G.returnSlots = [];
   for(const u of U())if(u.owner===p){u.sealed=u.frozen;u.frozen=false;u.moved=false;u.actionsLeft=u.sealed?0:(has(u,'2回行動')?2:1);if(has(u,'再生'))heal(u,1);}
   log(`―― ${pn(p)} のターン（${Math.ceil(G.turnNo/2)}巡目）――`);
   if(G.turnNo===1)log('先攻1ターン目はドローなし');else for(let i=0;i<DRAW;i++)draw(p);
@@ -414,8 +432,41 @@ function endTurn(){
   G.current=1-G.current;startTurn();render();
   if(G.net==='code')makeCode();
 }
-function toMain(){if(G.busy||G.pending||!myTurn())return;G.phase='main';log('カード出せるフェーズ');render();}
-function returnCard(i){const p=G.current,P=G.players[p],id=P.hand[i];if(id==null)return;if(CARD[id].token){toast('このカードは山札に戻せません');return;}P.hand.splice(i,1);toDeck(p,id);heroUp(p,1);P.mp=mpCap(p);render();}
+function toMain(){
+  if (G.phase !== 'start' || G.busy || G.pending || G.handoff ||
+      G.winner != null || !myTurn()) return;
+  const p = G.current;
+  const player = G.players[p];
+  const slots = G.returnSlots || [];
+  // 後ろから取り除くと、前のカードの位置は変わらない。
+  for (const i of slots.sort((a, b) => b - a)) {
+    const [id] = player.hand.splice(i, 1);
+    player.deck.push(id);
+  }
+  if (slots.length) {
+    shuffle(player.deck);
+    heroUp(p, slots.length);
+    player.mp = mpCap(p);
+  }
+  G.returnSlots = [];
+  G.phase = 'main';
+  log('カード出せるフェーズ');
+  render();
+}
+
+function returnCard(i){
+  const id = G.players[G.current].hand[i];
+  if (id == null || G.handoff) return;
+  if (CARD[id].token) {
+    toast('このカードは山札に戻せません');
+    return;
+  }
+  const slots = G.returnSlots || [];
+  G.returnSlots = slots.includes(i) ? slots.filter(slot => slot !== i) : [...slots, i];
+  const scroll = document.querySelector('.hand').scrollLeft;
+  render();
+  document.querySelector('.hand').scrollLeft = scroll;
+}
 function toBattle(){if(G.busy||G.pending||!myTurn())return;G.phase='battle';log('動く・戦闘フェーズ');render();}
 function consume(u){u.actionsLeft--;u.moved=false;}
 function finishSel(){const s=G.sel&&G.units[G.sel];if(s&&s.moved)consume(s);G.sel=null;}
@@ -502,7 +553,13 @@ function detailHTML(c,u){
 function manaHTML(p){
   const P=G.players[p],cap=mpCap(p),mp=avail(p),pv=(p===G.current&&myTurn()&&G.selHand!=null&&!G.handoff)?CARD[P.hand[G.selHand]]?.cost||0:0;
   let h='';for(let i=0;i<cap;i++){const cls=i>=mp?'e':i>=mp-pv?'pv':'';h+=`<i class="${cls}"></i>`;}
-  return `<div class="mana" style="grid-template-columns:repeat(${Math.max(cap,1)},minmax(0,1fr))">${h}</div><div class="meta">MP <b style="color:#56d1e8">${mp}</b>/${cap}（上限＝術者の力）　毎ターン開始時に全回復${P.exiled.length?`　除外 ${P.exiled.length}`:''}</div>`;
+   const selecting = G.phase === 'start' && p === G.current && myTurn() && !G.handoff && G.winner == null;
+  const count = G.returnSlots?.length || 0;
+  const summary = selecting
+    ? `<div class="return-count" role="status">山札に戻す手札：${count}枚選択中　確定後 力・MP ＋${count}</div>`
+    : '';
+  return `<div class="mana" style="grid-template-columns:repeat(${Math.max(cap,1)},minmax(0,1fr))">${h}</div><div class="meta">MP <b style="color:#56d1e8">${mp}</b>/${cap}（上限＝術者の力）　毎ターン開始時に全回復${P.exiled.length?`　除外 ${P.exiled.length}`:''}</div>${summary}`;
+
 }
 function ppHTML(p){
   const P=G.players[p],h=heroOf(p),col=p?'var(--red)':'var(--blue)';
@@ -520,9 +577,9 @@ function render(){
     const f=G.fx.filter(x=>x.r===r&&x.c===c).map(x=>`<span class="fx ${x.cls}">${esc(x.text)}</span>`).join('');
     cells+=`<div class="${cls}" data-r="${r}" data-c="${c}">${u?unitHTML(u):''}${f}</div>`;
   }
-  const hand=G.handoff?'<div style="color:var(--dim);align-self:center">手札は非表示</div>':P.hand.map((id,i)=>{const c=CARD[id];const no=G.phase==='start'?(!!c.token||!myTurn()):(!!c.evoOnly||c.cost>avail(hs)||G.phase!=='main'||!myTurn());return cardHTML(c,`data-h="${i}"`,(no?'no ':'')+(G.selHand===i?'act':''));}).join('')||'<div style="color:var(--dim);align-self:center">手札なし</div>';
+    const hand=G.handoff?'<div style="color:var(--dim);align-self:center">手札は非表示</div>':P.hand.map((id,i)=>{const c=CARD[id];const no=G.phase==='start'?(!!c.token||!myTurn()):(!!c.evoOnly||c.cost>avail(hs)||G.phase!=='main'||!myTurn());return cardHTML(c,`data-h="${i}"`,(no?'no ':'')+(G.phase==='start' && G.returnSlots?.includes(i) ? 'return-selected' : G.selHand===i?'act':''));}).join('')||'<div style="color:var(--dim);align-self:center">手札なし</div>';
   const pr=G.pending?`<div class="prompt"><span>${esc(G.pending.prompt)}</span>${G.pending.cancellable?'<button id="cxl">キャンセル</button>':''}</div>`:
-    (G.phase==='start'&&G.winner==null&&myTurn()?`<div class="prompt" style="background:#2e3647;color:var(--ink);font-weight:400"><span>開始フェーズ：山札に戻したい手札をクリック（1枚ごとに術者の力と上限+1）。終わったら「カード出せるフェーズへ」。</span></div>`:G.phase==='battle'&&G.winner==null&&myTurn()?`<div class="prompt" style="background:#2e3647;color:var(--ink);font-weight:400"><span>${sel?`${esc(cardOf(sel).name)}：${sel.moved?'攻撃する相手を選ぶか、もう一度クリックで待機':'緑のマスへ移動／赤枠の相手を攻撃／もう一度クリックで選択解除'}`:'動かす自分のユニットをクリック（各ユニット1ターンに1回）'}</span></div>`:'');
+    (G.phase==='start'&&G.winner==null&&myTurn()?`<div class="prompt" style="background:#2e3647;color:var(--ink);font-weight:400"><span>山札に戻す手札を選択。もう一度押すと解除。「カード出せるフェーズへ」で確定（1枚につき力・上限・MP＋1）。</span></div>`:G.phase==='battle'&&G.winner==null&&myTurn()?`<div class="prompt" style="background:#2e3647;color:var(--ink);font-weight:400"><span>${sel?`${esc(cardOf(sel).name)}：${sel.moved?'攻撃する相手を選ぶか、もう一度クリックで待機':'緑のマスへ移動／赤枠の相手を攻撃／もう一度クリックで選択解除'}`:'動かす自分のユニットをクリック（各ユニット1ターンに1回）'}</span></div>`:'');
   const mine=myTurn()&&G.winner==null;
   app.innerHTML=`
   <div class="top">${ppHTML(0)}
@@ -660,7 +717,7 @@ function renderSetup(){
   <li><b>力</b>：従者は攻撃力と体力が同じ「力」1つだけ。ダメージを受けると攻撃力も下がる。「壁」は攻撃範囲を持たず、攻撃も反撃もしない。</li>
   <li><b>術者</b>（全員力10で開始）：勇者＝群れを持つ／狂戦士＝ウエポンを2つ装備できる／賢者＝毎ターン「賢者の秘術」（MP+2、使うと除外）を得る／忍者＝2マスまで移動できる。</li>
   <li><b>MP</b>：<b>MPの上限＝自分の術者の今の力</b>。毎ターン開始時に上限まで全回復する。カードを出すとコスト分減る。術者がダメージを受けると上限も下がり、力が増えると上がる。場のカードの維持費（兵站）はない。</li>
-  <li><b>ターンの流れ</b>：開始時にMP全回復・1枚引く → ⓪開始フェーズ（手札を好きなだけ山札に戻せる。1枚ごとに術者の力と上限+1、MPも増える）→ ①カード出せる → ②動く・戦闘 → ターン終了。</li>
+　<li><b>ターンの流れ</b>：開始時にMP全回復・1枚引く → ⓪開始フェーズ（戻す手札を選択し、もう一度押すと解除。次のフェーズへ進むと山札に戻る。1枚ごとに術者の力と上限+1、MPも増える）→ ①カード出せる → ②動く・戦闘 → ターン終了。</li>
   <li><b>静止</b>：次の自分のターン、移動も攻撃もできない（水の「静止の潮」）。</li>
   <li><b>不壊</b>：カード効果の破壊・ダメージでは倒れない（効果ダメージでは力が1残る）。戦闘では倒れる。</li>
   <li><b>勝利時</b>：そのユニットが戦闘（攻撃でも反撃でも）で相手を倒し、自分は生き残った時に発動する効果。</li>
